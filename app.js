@@ -4687,9 +4687,14 @@ function exportDataAsHTML() {
         return [String(value).trim()].filter(Boolean);
     };
 
-    const runEntries = Object.entries(data.runLog || {}).sort((a, b) => a[0].localeCompare(b[0]));
+    const activityEntries = Object.entries(data.runLog || {}).sort((a, b) => a[0].localeCompare(b[0]));
+    const walkEntries = activityEntries.filter(([, entry]) => entry?.activityType === 'walking');
+    const runEntries = activityEntries.filter(([, entry]) => entry?.activityType !== 'walking');
+    const cardioEntries = [...runEntries, ...walkEntries].sort((a, b) => a[0].localeCompare(b[0]));
     const totalRunDistance = runEntries.reduce((sum, [, entry]) => sum + Number(entry?.distance || 0), 0);
     const totalRunMinutes = runEntries.reduce((sum, [, entry]) => sum + Number(entry?.duration || 0), 0);
+    const totalWalkDistance = walkEntries.reduce((sum, [, entry]) => sum + Number(entry?.distance || 0), 0);
+    const totalWalkMinutes = walkEntries.reduce((sum, [, entry]) => sum + Number(entry?.duration || 0), 0);
     const bestRun = runEntries.reduce((best, [, entry]) => {
         const distance = Number(entry?.distance || 0);
         if (distance > (best.distance || 0)) {
@@ -4708,8 +4713,18 @@ function exportDataAsHTML() {
 
     const workoutCategoryCounts = {
         running: 0,
+        walking: 0,
+        cardio: 0,
+        dance: 0,
+        strength: 0,
         gym: 0,
+        hiit: 0,
+        yoga: 0,
+        pilates: 0,
+        mobility: 0,
         stretch: 0,
+        cycling: 0,
+        boxing: 0,
         video: 0,
         custom: 0,
         weekly: 0
@@ -4744,7 +4759,7 @@ function exportDataAsHTML() {
         const mood = data.mood?.[dateKey];
         const tasks = Array.isArray(data.completedTasks?.[dateKey]) ? data.completedTasks[dateKey].length : Number(data.completedTasks?.[dateKey] || 0);
         const workouts = normalizeCompletedWorkoutEntries(data.completedWorkouts?.[dateKey]).length;
-        const run = data.runLog?.[dateKey];
+        const activity = data.runLog?.[dateKey];
         const focusParts = Array.isArray(data.workoutFocus?.[dateKey]) ? data.workoutFocus[dateKey] : [];
         const reflection = data.reflections?.[dateKey];
         const hasReflection = typeof reflection === 'string' ? Boolean(reflection) : Boolean(reflection?.answer);
@@ -4755,8 +4770,8 @@ function exportDataAsHTML() {
                 <td>${mood ? `${moodEmojis[mood] || ''} ${localizedMoodLabel(mood)}` : '—'}</td>
                 <td>${tasks}</td>
                 <td>${workouts}</td>
-                <td>${run ? `${Number(run.distance || 0).toFixed(1)} km / ${Number(run.duration || 0)} min` : '—'}</td>
-                <td>${escapeReportHtml(focusParts.length > 0 ? focusParts.join(', ') : '—')}</td>
+                <td>${activity ? `${tr(activity.activityType === 'walking' ? 'Spacer' : 'Bieg')}: ${Number(activity.distance || 0).toFixed(1)} km / ${Number(activity.duration || 0)} min` : '—'}</td>
+                <td>${escapeReportHtml(focusParts.length > 0 ? focusParts.map(getWorkoutFocusLabel).join(', ') : '—')}</td>
                 <td>${hasReflection ? tr('Tak') : '—'}</td>
             </tr>
         `;
@@ -4800,7 +4815,7 @@ function exportDataAsHTML() {
                 <div class="stat-card"><div class="stat-value">${data.settings.challengeLength || 75}</div><div class="stat-label">${tr('Długość wyzwania')}</div></div>
                 <div class="stat-card"><div class="stat-value">${data.settings.stepsGoal?.toLocaleString(locale) || '—'}</div><div class="stat-label">${tr('Cel kroków')}</div></div>
                 <div class="stat-card"><div class="stat-value">${data.settings.studyGoal || 0}h</div><div class="stat-label">${tr('Cel nauki')}</div></div>
-                <div class="stat-card"><div class="stat-value">${data.settings.workoutsGoal || 0}</div><div class="stat-label">${tr('Cel workoutów')}</div></div>
+                <div class="stat-card"><div class="stat-value">${data.settings.workoutsGoal || 0}</div><div class="stat-label">${tr('Cel treningów')}</div></div>
                 <div class="stat-card"><div class="stat-value">${(() => {
                     const restDays = Array.isArray(data.settings?.restDays) && data.settings.restDays.length > 0 ? data.settings.restDays : (data.settings?.restDay && data.settings.restDay !== 'none' ? [data.settings.restDay] : []);
                     if (restDays.length === 0) return tr('Brak');
@@ -5702,44 +5717,41 @@ function exportDataAsHTML() {
             <h2>${tr('💪 Treningi')}</h2>
             <div class="stats-grid">
                 <div class="stat-card"><div class="stat-value">${totalWorkouts}</div><div class="stat-label">${tr('Treningów ukończonych')}</div></div>
-                <div class="stat-card"><div class="stat-value">${totalRunDistance.toFixed(1)} km</div><div class="stat-label">${tr('Biegi łącznie')}</div></div>
-                <div class="stat-card"><div class="stat-value">${totalRunMinutes} min</div><div class="stat-label">${tr('Czas biegania')}</div></div>
-                <div class="stat-card"><div class="stat-value">${runEntries.length}</div><div class="stat-label">${tr('Zapisane biegi')}</div></div>
+                <div class="stat-card"><div class="stat-value">${totalRunDistance.toFixed(1)} km</div><div class="stat-label">${tr('Dystans biegu')}</div></div>
+                <div class="stat-card"><div class="stat-value">${totalWalkDistance.toFixed(1)} km</div><div class="stat-label">${tr('Dystans spaceru')}</div></div>
+                <div class="stat-card"><div class="stat-value">${totalRunMinutes + totalWalkMinutes} min</div><div class="stat-label">${tr('Czas aktywności')}</div></div>
+                <div class="stat-card"><div class="stat-value">${cardioEntries.length}</div><div class="stat-label">${tr('Zapisane aktywności')}</div></div>
             </div>
 
             <div style="display: grid; gap: 1rem;">
                 <div style="background: color-mix(in srgb, var(--report-primary) 8%, white); padding: 1rem; border-radius: 12px; border-left: 4px solid var(--report-primary);">
-                    <h3 style="margin: 0 0 0.75rem 0; color: var(--report-primary);">${tr('Kategorie workoutów')}</h3>
+                    <h3 style="margin: 0 0 0.75rem 0; color: var(--report-primary);">${tr('Kategorie treningów')}</h3>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem;">
-                        <div><strong>${tr('Bieganie')}:</strong> ${workoutCategoryCounts.running}</div>
-                        <div><strong>${tr('Siłownia')}:</strong> ${workoutCategoryCounts.gym}</div>
-                        <div><strong>${tr('Rozciąganie')}:</strong> ${workoutCategoryCounts.stretch}</div>
-                        <div><strong>${tr('Film')}:</strong> ${workoutCategoryCounts.video}</div>
-                        <div><strong>${tr('Własne')}:</strong> ${workoutCategoryCounts.custom}</div>
-                        <div><strong>${tr('Tygodniowe')}:</strong> ${workoutCategoryCounts.weekly}</div>
+                        ${Object.entries(workoutCategoryCounts).map(([category, count]) => `<div><strong>${escapeReportHtml(tr(getWorkoutCategoryLabel(category)))}:</strong> ${count}</div>`).join('')}
                     </div>
                 </div>
 
                 <div style="background: #f8f9fa; padding: 1rem; border-radius: 12px; border-left: 4px solid var(--report-primary);">
-                    <h3 style="margin: 0 0 0.75rem 0; color: var(--report-primary);">${tr('Biegi')}</h3>
-                    ${runEntries.length > 0 ? `
+                    <h3 style="margin: 0 0 0.75rem 0; color: var(--report-primary);">${tr('Biegi i spacery')}</h3>
+                    ${cardioEntries.length > 0 ? `
                         <div style="display: grid; gap: 0.5rem;">
-                            ${runEntries.map(([dateKey, run]) => `
+                            ${cardioEntries.map(([dateKey, activity]) => `
                                 <div style="background: white; padding: 0.75rem; border-radius: 8px; border: 1px solid #eee; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                                     <span>${formatDate(dateKey)}</span>
-                                    <span>${Number(run?.distance || 0).toFixed(1)} km</span>
-                                    <span>${Number(run?.duration || 0)} min</span>
+                                    <span>${tr(activity?.activityType === 'walking' ? 'Spacer' : 'Bieg')}</span>
+                                    <span>${Number(activity?.distance || 0).toFixed(1)} km</span>
+                                    <span>${Number(activity?.duration || 0)} min</span>
                                 </div>
                             `).join('')}
                         </div>
-                    ` : `<p style="margin: 0; color: #666;">${tr('Brak zapisanych biegów')}</p>`}
+                    ` : `<p style="margin: 0; color: #666;">${tr('Brak zapisanych aktywności')}</p>`}
                 </div>
 
                 <div style="background: #f8f9fa; padding: 1rem; border-radius: 12px; border-left: 4px solid var(--report-primary);">
                     <h3 style="margin: 0 0 0.75rem 0; color: var(--report-primary);">${tr('Partie ciała')}</h3>
                     ${Object.keys(focusCounts).length > 0 ? `
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.5rem;">
-                            ${Object.entries(focusCounts).map(([part, count]) => `<div><strong>${part}:</strong> ${count}</div>`).join('')}
+                            ${Object.entries(focusCounts).map(([part, count]) => `<div><strong>${escapeReportHtml(getWorkoutFocusLabel(part))}:</strong> ${count}</div>`).join('')}
                         </div>
                     ` : `<p style="margin: 0; color: #666;">${tr('Brak zapisanych partii ciała')}</p>`}
                 </div>
@@ -5759,7 +5771,7 @@ function exportDataAsHTML() {
                                 </div>
                             `).join('')}
                         </div>
-                    ` : `<p style="margin: 0; color: #666;">${tr('Brak workoutów do pokazania')}</p>`}
+                    ` : `<p style="margin: 0; color: #666;">${tr('Brak treningów do pokazania')}</p>`}
                 </div>
             </div>
         </section>
@@ -5776,8 +5788,8 @@ function exportDataAsHTML() {
                                 <th style="text-align: left;">${tr('Kroki')}</th>
                                 <th style="text-align: left;">${tr('Samopoczucie')}</th>
                                 <th style="text-align: left;">${tr('Zadania')}</th>
-                                <th style="text-align: left;">${tr('Workouty')}</th>
-                                <th style="text-align: left;">${tr('Bieg')}</th>
+                                <th style="text-align: left;">${tr('Treningi')}</th>
+                                <th style="text-align: left;">${tr('Aktywność')}</th>
                                 <th style="text-align: left;">${tr('Partie ciała')}</th>
                                 <th style="text-align: left;">${tr('Refleksja')}</th>
                             </tr>
@@ -6095,31 +6107,20 @@ function initWorkouts() {
         });
     }
 
-    document.querySelectorAll('.body-part-chip').forEach(chip => {
+    document.querySelectorAll('#bodyPartChips .body-part-chip').forEach(chip => {
         chip.addEventListener('click', () => toggleBodyPart(chip.dataset.part));
     });
 
-    const workoutFilterButtons = document.querySelectorAll('#workoutCategoryFilter .body-part-chip');
-    const applyWorkoutFilterState = () => {
-        const activeFilter = AppData.settings.workoutFilter || 'all';
-        workoutFilterButtons.forEach(button => {
-            button.classList.toggle('active', button.dataset.filter === activeFilter);
-        });
-    };
-
-    if (workoutFilterButtons.length > 0) {
+    const workoutFilterSelect = document.getElementById('workoutFilterSelect');
+    if (workoutFilterSelect) {
         if (AppData.settings.workoutFilter === undefined) {
             AppData.settings.workoutFilter = 'all';
         }
-        applyWorkoutFilterState();
-
-        workoutFilterButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                AppData.settings.workoutFilter = button.dataset.filter || 'all';
-                saveData();
-                applyWorkoutFilterState();
-                updateWorkoutsDisplay();
-            });
+        workoutFilterSelect.value = AppData.settings.workoutFilter || 'all';
+        workoutFilterSelect.addEventListener('change', (event) => {
+            AppData.settings.workoutFilter = event.target.value || 'all';
+            saveData();
+            updateWorkoutsDisplay();
         });
     }
 
@@ -6144,9 +6145,21 @@ function initWorkouts() {
 function getWorkoutCategoryLabel(category) {
     const map = {
         running: '🏃 Bieganie',
+        walking: '🚶 Spacer',
+        cardio: '❤️ Cardio',
+        dance: '💃 Taniec',
+        strength: '💪 Trening siłowy',
         gym: '🦾 Siłownia',
+        hiit: '⚡ HIIT',
+        yoga: '🧘 Joga',
+        pilates: '🤸 Pilates',
+        mobility: '🤸 Mobilność',
         stretch: '🧘 Rozciąganie',
-        video: '🎥 Film / YouTube'
+        cycling: '🚴 Rower',
+        boxing: '🥊 Boks',
+        video: '🎥 Inny film',
+        custom: '💪 Własne',
+        weekly: '📅 Plan tygodniowy'
     };
     return map[category] || '🎥 Film / YouTube';
 }
@@ -6163,36 +6176,53 @@ function updateWorkoutQuickStats() {
 
     if (runSummaryBox) {
         if (runData && (Number(runData.distance) > 0 || Number(runData.duration) > 0)) {
-            runSummaryBox.textContent = translateAppText(`Dziś: ${Number(runData.distance).toFixed(1)} km • ${Number(runData.duration)} min • rekord: ${Math.max(Number(runData.distance) || 0, 0)} km`);
+            const activityLabel = runData.activityType === 'walking' ? 'Spacer' : 'Bieg';
+            runSummaryBox.textContent = translateAppText(`Dziś: ${activityLabel} • ${Number(runData.distance).toFixed(1)} km • ${Number(runData.duration)} min`);
         } else {
-            runSummaryBox.textContent = translateAppText('Brak danych biegu dziś – wpisz dystans i czas.');
+            runSummaryBox.textContent = translateAppText('Brak zapisanej aktywności dziś. Wpisz dystans lub czas.');
         }
     }
 
     if (focusSummaryBox) {
         if (focusList.length > 0) {
-            focusSummaryBox.textContent = translateAppText('Wybrane partie: ') + focusList.join(', ');
+            focusSummaryBox.textContent = translateAppText('Zapisane partie: ') + focusList.map(getWorkoutFocusLabel).join(', ');
         } else {
-            focusSummaryBox.textContent = translateAppText('Brak wybranych partii – kliknij, aby zaznaczyć dziś trening.');
+            focusSummaryBox.textContent = translateAppText('Nie zapisano jeszcze ćwiczonych partii.');
         }
     }
 
     if (todayWorkoutSummary) {
-        const plannedToday = (AppData.settings.workouts || []).length + (AppData.settings.customWorkouts || []).length;
-        if (plannedToday > 0) {
-            todayWorkoutSummary.textContent = translateAppText(`Ukończono dziś ${completedToday.length} z ${plannedToday} zaplanowanych zadań treningowych. Kliknij „Zrób dziś” albo checkbox, aby śledzić progres.`);
-        } else {
-            todayWorkoutSummary.textContent = translateAppText('Dodaj pierwszy film lub własne ćwiczenie, aby rozpocząć plan treningowy na dziś.');
-        }
+        const completedCount = normalizeCompletedWorkoutEntries(completedToday).length;
+        todayWorkoutSummary.textContent = completedCount > 0
+            ? translateAppText(`Dzisiaj w dzienniku: ${completedCount} ${completedCount === 1 ? 'trening' : 'treningi'}.`)
+            : translateAppText('Dziennik jest pusty. Zapisane treningi dotyczą tylko dnia, w którym je wykonano.');
     }
 }
 
 function updateBodyPartChips() {
     const today = getTodayKey();
     const selected = AppData.workoutFocus && AppData.workoutFocus[today] ? AppData.workoutFocus[today] : [];
-    document.querySelectorAll('.body-part-chip').forEach(chip => {
+    document.querySelectorAll('#bodyPartChips .body-part-chip').forEach(chip => {
         chip.classList.toggle('active', selected.includes(chip.dataset.part));
     });
+}
+
+function getWorkoutFocusLabel(part) {
+    const labels = {
+        whole_body: 'Całe ciało',
+        glutes: 'Pośladki',
+        nogi: 'Nogi',
+        plecy: 'Plecy',
+        klatka: 'Klatka',
+        ramiona: 'Ramiona',
+        barki: 'Barki',
+        biceps: 'Biceps',
+        triceps: 'Triceps',
+        core: 'Core',
+        lydki: 'Łydki',
+        stretch: 'Rozciąganie'
+    };
+    return labels[part] || part;
 }
 
 function toggleBodyPart(part) {
@@ -6200,26 +6230,44 @@ function toggleBodyPart(part) {
     const today = getTodayKey();
     if (!AppData.workoutFocus[today]) AppData.workoutFocus[today] = [];
 
-    if (AppData.workoutFocus[today].includes(part)) {
+    if (part === 'whole_body') {
+        AppData.workoutFocus[today] = AppData.workoutFocus[today].includes(part) ? [] : [part];
+    } else if (AppData.workoutFocus[today].includes(part)) {
         AppData.workoutFocus[today] = AppData.workoutFocus[today].filter(item => item !== part);
     } else {
+        AppData.workoutFocus[today] = AppData.workoutFocus[today].filter(item => item !== 'whole_body');
         AppData.workoutFocus[today].push(part);
+    }
+
+    if (!AppData.completedWorkouts) AppData.completedWorkouts = {};
+    const focusWorkoutId = `focus_${today}`;
+    const completedToday = normalizeCompletedWorkoutEntries(AppData.completedWorkouts[today]);
+    if (AppData.workoutFocus[today].length > 0 && !completedToday.includes(focusWorkoutId)) {
+        completedToday.push(focusWorkoutId);
+    } else if (AppData.workoutFocus[today].length === 0) {
+        AppData.completedWorkouts[today] = completedToday.filter(id => id !== focusWorkoutId);
+    }
+    if (AppData.workoutFocus[today].length > 0) {
+        AppData.completedWorkouts[today] = completedToday;
     }
 
     saveData();
     updateBodyPartChips();
     updateWorkoutQuickStats();
+    updateStats();
     showNotification('✅ Partie treningowe zaktualizowane', 'success');
 }
 
 function saveWorkoutRun() {
     const distanceInput = document.getElementById('runDistanceInput');
     const durationInput = document.getElementById('runDurationInput');
+    const activityTypeInput = document.getElementById('runActivityTypeSelect');
+    const activityType = activityTypeInput?.value === 'walking' ? 'walking' : 'running';
     const distance = Number(distanceInput?.value || 0);
     const duration = Number(durationInput?.value || 0);
 
     if (!distance && !duration) {
-        showNotification('⚠️ Wpisz dystans lub czas biegu', 'warning');
+        showNotification('⚠️ Wpisz dystans lub czas aktywności', 'warning');
         return;
     }
 
@@ -6227,6 +6275,7 @@ function saveWorkoutRun() {
 
     if (!AppData.runLog) AppData.runLog = {};
     AppData.runLog[today] = {
+        activityType,
         distance: distance || 0,
         duration: duration || 0,
         updatedAt: new Date().toISOString()
@@ -6244,7 +6293,7 @@ function saveWorkoutRun() {
     updateWorkoutsDisplay();
     updateWorkoutQuickStats();
     updateStats();
-    showNotification('✅ Bieg zapisany i dodany do workoutów!', 'success');
+    showNotification(`✅ ${activityType === 'walking' ? 'Spacer' : 'Bieg'} zapisany w dzienniku treningów`, 'success');
 }
 
 function addWorkout(selectedCategoryElement) {
@@ -6270,7 +6319,7 @@ function addWorkout(selectedCategoryElement) {
     
     const isDuplicate = AppData.settings.workouts.some(w => w.videoId === videoId);
     if (isDuplicate) {
-        showNotification('⚠️ Ten workout jest już dodany!', 'warning');
+        showNotification('⚠️ Ten trening jest już na liście', 'warning');
         return;
     }
     
@@ -6286,7 +6335,7 @@ function addWorkout(selectedCategoryElement) {
     workoutURLInput.value = '';
     updateWorkoutsDisplay();
     updateStats();
-    showNotification('✅ Workout dodany!', 'success');
+    showNotification('✅ Trening dodany do listy', 'success');
 }
 
 function removeWorkout(videoId) {
@@ -6294,7 +6343,7 @@ function removeWorkout(videoId) {
     saveData();
     updateWorkoutsDisplay();
     updateStats();
-    showNotification('🗑️ Workout usunięty', 'success');
+    showNotification('🗑️ Trening usunięty z listy', 'success');
 }
 
 function addCustomWorkout() {
@@ -6352,7 +6401,7 @@ function saveManualWorkout() {
     updateCustomWorkoutsDisplay();
     updateWorkoutsDisplay();
     updateStats();
-    showNotification('✅ Trening bez filmu dodany do listy. Zaznacz checkbox, gdy będzie wykonany.', 'success');
+    showNotification('✅ Trening dodany do Twojej listy.', 'success');
 }
 
 function removeCustomWorkout(id) {
@@ -6399,7 +6448,7 @@ function updateWorkoutsDisplay() {
         AppData.completedWorkouts = {};
     }
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayKey();
     const completedToday = normalizeCompletedWorkoutEntries(AppData.completedWorkouts[today]);
     
     // Determine which workouts to display
@@ -6411,14 +6460,23 @@ function updateWorkoutsDisplay() {
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
         const dayOfWeek = new Date().getDay();
         const dayName = dayNames[dayOfWeek];
-        workoutsToDisplay = AppData.weeklyWorkouts[dayName] || [];
+        const scheduledWorkouts = AppData.weeklyWorkouts[dayName] || [];
+        const libraryWorkouts = [
+            ...(AppData.settings.workouts || []),
+            ...(AppData.settings.customWorkouts || [])
+        ];
+        const scheduledIds = new Set(scheduledWorkouts.map(workout => workout.videoId || workout.id).filter(Boolean));
+        workoutsToDisplay = [
+            ...scheduledWorkouts,
+            ...libraryWorkouts.filter(workout => !scheduledIds.has(workout.videoId || workout.id))
+        ];
     } else {
         // Normal mode - same workouts every day
         workoutsToDisplay = AppData.settings.workouts || [];
     }
     
     const settingsHtml = !AppData.settings.workouts || AppData.settings.workouts.length === 0
-        ? `<p style="color: #999; font-size: 0.9em;">${translateAppText('Brak dodanych workoutów')}</p>`
+        ? `<p style="color: #999; font-size: 0.9em;">${translateAppText('Brak dodanych treningów')}</p>`
         : AppData.settings.workouts.map(workout => `
             <article class="workout-card" style="display: flex; gap: 1rem; margin-bottom: 1rem; padding: 1rem; background: var(--card-bg); border-radius: 14px; align-items: center; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08);">
                 <div style="position: relative; cursor: pointer; flex-shrink: 0;" onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})">
@@ -6439,32 +6497,26 @@ function updateWorkoutsDisplay() {
     // Get custom workouts (always the same every day)
     const customWorkouts = AppData.settings.customWorkouts || [];
     const runData = AppData.runLog && AppData.runLog[today] ? AppData.runLog[today] : null;
-    const hasRunToday = !!(runData && (Number(runData.distance) > 0 || Number(runData.duration) > 0));
-    const runWorkoutId = getRunWorkoutId(today);
-    const completedTodayNormalized = normalizeCompletedWorkoutEntries(completedToday);
+    const activityType = runData?.activityType === 'walking' ? 'walking' : 'running';
+    const hasActivityToday = !!(runData && (Number(runData.distance) > 0 || Number(runData.duration) > 0));
     
     // Build view HTML with both YouTube and custom workouts
     let viewHtmlParts = [];
 
-    if (hasRunToday) {
-        const isRunCompleted = completedTodayNormalized.includes(runWorkoutId);
+    if (hasActivityToday) {
         viewHtmlParts.push(`
-            <article class="workout-card ${isRunCompleted ? 'workout-card--done' : ''}" style="display: grid; grid-template-columns: auto 120px 1fr auto; gap: 0.9rem; align-items: center; margin-bottom: 1rem; padding: 1rem; background: ${isRunCompleted ? 'linear-gradient(145deg, rgba(243,244,246,0.95), rgba(255,255,255,0.98))' : 'linear-gradient(145deg, rgba(255,255,255,0.96), var(--card-bg))'}; border-radius: 18px; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08); border: 1px solid rgba(255,255,255,0.9); opacity: ${isRunCompleted ? '0.82' : '1'};">
-                <label style="display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <input type="checkbox" ${isRunCompleted ? 'checked' : ''} onchange="toggleWorkoutComplete('${runWorkoutId}')" style="width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary-color);">
-                </label>
-                <div style="width: 120px; height: 90px; background: linear-gradient(145deg, #34d399, #0f766e); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0;">
-                    🏃
+            <article class="workout-card workout-card--done" style="display: grid; grid-template-columns: 120px 1fr; gap: 0.9rem; align-items: center; margin-bottom: 1rem; padding: 1rem; background: linear-gradient(145deg, rgba(243,244,246,0.95), rgba(255,255,255,0.98)); border-radius: 18px; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08); border: 1px solid rgba(255,255,255,0.9); opacity: 0.9;">
+                <div style="width: 120px; height: 90px; background: ${activityType === 'walking' ? 'linear-gradient(145deg, #7dd3fc, #0369a1)' : 'linear-gradient(145deg, #34d399, #0f766e)'}; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0;">
+                    ${activityType === 'walking' ? '🚶' : '🏃'}
                 </div>
                 <div style="min-width: 0;">
                     <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 0.35rem;">
-                        <span class="workout-chip">🏃 ${translateAppText('Bieganie')}</span>
-                        <span class="workout-chip" style="background: ${isRunCompleted ? 'rgba(34,197,94,0.12)' : 'rgba(59,130,246,0.14)'}; color: ${isRunCompleted ? '#166534' : 'var(--text-primary)'}; text-transform: none; letter-spacing: normal;">${isRunCompleted ? '✅ ' + translateAppText('Ukończone dziś') : '⏳ ' + translateAppText('Do zrobienia')}</span>
+                        <span class="workout-chip">${activityType === 'walking' ? '🚶 ' + translateAppText('Spacer') : '🏃 ' + translateAppText('Bieganie')}</span>
+                        <span class="workout-chip" style="background: rgba(34,197,94,0.12); color: #166534; text-transform: none; letter-spacing: normal;">✅ ${translateAppText('Zapisano dziś')}</span>
                     </div>
-                    <p style="font-size: 0.95em; color: var(--text-color); margin: 0 0 0.25rem 0; font-weight: 700; ${isRunCompleted ? 'text-decoration: line-through;' : ''}">${translateAppText('Bieg / aktywność bez filmu')}</p>
+                    <p style="font-size: 0.95em; color: var(--text-color); margin: 0 0 0.25rem 0; font-weight: 700;">${activityType === 'walking' ? translateAppText('Spacer') : translateAppText('Bieg')}</p>
                     <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">${translateAppText('Dystans:')} ${Number(runData.distance).toFixed(1)} km • ${translateAppText('Czas:')} ${Number(runData.duration)} min</p>
                 </div>
-                <button onclick="toggleWorkoutComplete('${runWorkoutId}')" style="padding: 0.45rem 0.75rem; background: ${isRunCompleted ? 'linear-gradient(145deg, #22c55e, #15803d)' : 'linear-gradient(145deg, var(--primary-color), #2563eb)'}; color: white; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 700;">${isRunCompleted ? '✔ ' + translateAppText('Gotowe') : translateAppText('Zrób dziś')}</button>
             </article>
         `);
     }
@@ -6483,47 +6535,42 @@ function updateWorkoutsDisplay() {
                 // YouTube workout
                 const isCompleted = completedToday.includes(workout.videoId);
                 viewHtmlParts.push(`
-            <article class="workout-card ${isCompleted ? 'workout-card--done' : ''}" style="display: grid; grid-template-columns: auto 120px 1fr auto; gap: 0.9rem; align-items: center; margin-bottom: 1rem; padding: 1rem; background: ${isCompleted ? 'linear-gradient(145deg, rgba(243,244,246,0.95), rgba(255,255,255,0.98))' : 'linear-gradient(145deg, rgba(255,255,255,0.96), var(--card-bg))'}; border-radius: 18px; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08); border: 1px solid rgba(255,255,255,0.9); opacity: ${isCompleted ? '0.82' : '1'};">
-                <label style="display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <input type="checkbox" ${isCompleted ? 'checked' : ''} onchange="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.videoId))})" style="width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary-color);">
-                </label>
-                <div style="position: relative; cursor: pointer; flex-shrink: 0;" onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})">
-                    <img src="https://img.youtube.com/vi/${escapeHtml(workout.videoId)}/mqdefault.jpg" alt="Thumbnail" style="width: 120px; height: 90px; border-radius: 12px; object-fit: cover; display: block;">
-                    <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.28); border-radius: 12px; transition: background 0.2s;">
-                        <span style="font-size: 1.8rem;">▶️</span>
-                    </div>
-                </div>
-                <div style="min-width: 0;">
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 0.35rem;">
+            <article class="workout-card workout-entry-card ${isCompleted ? 'workout-card--done' : ''}">
+                <button class="workout-video-thumb" type="button" onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})" aria-label="Odtwórz trening">
+                    <img src="https://img.youtube.com/vi/${escapeHtml(workout.videoId)}/mqdefault.jpg" alt="">
+                    <span aria-hidden="true">▶</span>
+                </button>
+                <div class="workout-entry-info">
+                    <div class="workout-entry-meta">
                         <span class="workout-chip">${getWorkoutCategoryLabel(workout.category || 'video')}</span>
-                        <span class="workout-chip" style="background: ${isCompleted ? 'rgba(34,197,94,0.12)' : 'rgba(59,130,246,0.14)'}; color: ${isCompleted ? '#166534' : 'var(--text-primary)'}; text-transform: none; letter-spacing: normal;">${isCompleted ? '✅ Ukończone dziś' : '⏳ Do zrobienia'}</span>
+                        ${isCompleted ? '<span class="workout-completion-label">Zapisano dziś</span>' : ''}
                     </div>
-                    <p style="font-size: 0.95em; color: var(--text-color); margin: 0 0 0.25rem 0; font-weight: 700; cursor: pointer; ${isCompleted ? 'text-decoration: line-through;' : ''}" onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})">${translateAppText('Kliknij, aby odtworzyć film')}</p>
-                    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">${translateAppText('Dodano:')} ${new Date(workout.addedDate).toLocaleDateString('pl-PL')}</p>
+                    <p class="workout-entry-name">Trening wideo</p>
+                    <p class="workout-entry-date">${translateAppText('Dodano:')} ${new Date(workout.addedDate).toLocaleDateString('pl-PL')}</p>
                 </div>
-                <button onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})" style="padding: 0.45rem 0.75rem; background: linear-gradient(145deg, var(--primary-color), #2563eb); color: white; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 700;">▶ ${translateAppText('Otwórz')}</button>
+                <div class="workout-card-actions">
+                    <button type="button" onclick="playWorkoutVideo(${escapeHtml(JSON.stringify(workout.videoId))})">▶ Odtwórz</button>
+                    <button type="button" onclick="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.videoId))})" title="${isCompleted ? 'Usuń z dzisiejszego dziennika' : 'Dodaj do dzisiejszego dziennika'}">${isCompleted ? 'Usuń zapis' : '+ Dodaj do dziennika'}</button>
+                </div>
             </article>
         `);
             } else if (workout.id && workout.name) {
                 // Custom workout from weekly workouts
                 const isCompleted = completedToday.includes(workout.id);
                 viewHtmlParts.push(`
-            <article class="workout-card ${isCompleted ? 'workout-card--done' : ''}" style="display: grid; grid-template-columns: auto 120px 1fr auto; gap: 0.9rem; align-items: center; margin-bottom: 1rem; padding: 1rem; background: ${isCompleted ? 'linear-gradient(145deg, rgba(243,244,246,0.95), rgba(255,255,255,0.98))' : 'linear-gradient(145deg, rgba(255,255,255,0.96), var(--card-bg))'}; border-radius: 18px; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08); border: 1px solid rgba(255,255,255,0.9); opacity: ${isCompleted ? '0.82' : '1'};">
-                <label style="display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <input type="checkbox" ${isCompleted ? 'checked' : ''} onchange="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" style="width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary-color);">
-                </label>
-                <div style="width: 120px; height: 90px; background: linear-gradient(145deg, var(--primary-color), #111827); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0;">
-                    💪
-                </div>
-                <div style="min-width: 0;">
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 0.35rem;">
+            <article class="workout-card workout-entry-card ${isCompleted ? 'workout-card--done' : ''}">
+                <div class="workout-custom-thumb" aria-hidden="true">💪</div>
+                <div class="workout-entry-info">
+                    <div class="workout-entry-meta">
                         <span class="workout-chip">${translateAppText('Własne')}</span>
-                        <span class="workout-chip" style="background: ${isCompleted ? 'rgba(34,197,94,0.12)' : 'rgba(59,130,246,0.14)'}; color: ${isCompleted ? '#166534' : 'var(--text-primary)'}; text-transform: none; letter-spacing: normal;">${isCompleted ? '✅ ' + translateAppText('Ukończone dziś') : '⏳ ' + translateAppText('Do zrobienia')}</span>
+                        ${isCompleted ? '<span class="workout-completion-label">Zapisano dziś</span>' : ''}
                     </div>
-                    <p style="font-size: 0.95em; color: var(--text-color); margin: 0 0 0.25rem 0; font-weight: 700; ${isCompleted ? 'text-decoration: line-through;' : ''}">${escapeHtml(workout.name)}</p>
-                    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">${translateAppText('Własne ćwiczenie (tygodniowe)')}</p>
+                    <p class="workout-entry-name">${escapeHtml(workout.name)}</p>
+                    <p class="workout-entry-date">${translateAppText('Trening własny')}</p>
                 </div>
-                <button onclick="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" style="padding: 0.45rem 0.75rem; background: ${isCompleted ? 'linear-gradient(145deg, #22c55e, #15803d)' : 'linear-gradient(145deg, var(--primary-color), #2563eb)'}; color: white; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 700;">${isCompleted ? '✔ ' + translateAppText('Gotowe') : translateAppText('Zrób dziś')}</button>
+                <div class="workout-card-actions">
+                    <button type="button" onclick="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" title="${isCompleted ? 'Usuń z dzisiejszego dziennika' : 'Dodaj do dzisiejszego dziennika'}">${isCompleted ? 'Usuń zapis' : '+ Dodaj do dziennika'}</button>
+                </div>
             </article>
         `);
             }
@@ -6540,22 +6587,19 @@ function updateWorkoutsDisplay() {
             filteredCustomWorkouts.forEach(workout => {
                 const isCompleted = completedToday.includes(workout.id);
                 viewHtmlParts.push(`
-            <article class="workout-card ${isCompleted ? 'workout-card--done' : ''}" style="display: grid; grid-template-columns: auto 120px 1fr auto; gap: 0.9rem; align-items: center; margin-bottom: 1rem; padding: 1rem; background: ${isCompleted ? 'linear-gradient(145deg, rgba(243,244,246,0.95), rgba(255,255,255,0.98))' : 'linear-gradient(145deg, rgba(255,255,255,0.96), var(--card-bg))'}; border-radius: 18px; box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08); border: 1px solid rgba(255,255,255,0.9); opacity: ${isCompleted ? '0.82' : '1'};">
-                <label style="display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <input type="checkbox" ${isCompleted ? 'checked' : ''} onchange="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" style="width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary-color);">
-                </label>
-                <div style="width: 120px; height: 90px; background: linear-gradient(145deg, var(--primary-color), #111827); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2rem; flex-shrink: 0;">
-                    💪
-                </div>
-                <div style="min-width: 0;">
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 0.35rem;">
+            <article class="workout-card workout-entry-card ${isCompleted ? 'workout-card--done' : ''}">
+                <div class="workout-custom-thumb" aria-hidden="true">💪</div>
+                <div class="workout-entry-info">
+                    <div class="workout-entry-meta">
                         <span class="workout-chip">${translateAppText('Własne')}</span>
-                        <span class="workout-chip" style="background: ${isCompleted ? 'rgba(34,197,94,0.12)' : 'rgba(59,130,246,0.14)'}; color: ${isCompleted ? '#166534' : 'var(--text-primary)'}; text-transform: none; letter-spacing: normal;">${isCompleted ? '✅ ' + translateAppText('Ukończone dziś') : '⏳ ' + translateAppText('Do zrobienia')}</span>
+                        ${isCompleted ? '<span class="workout-completion-label">Zapisano dziś</span>' : ''}
                     </div>
-                    <p style="font-size: 0.95em; color: var(--text-color); margin: 0 0 0.25rem 0; font-weight: 700; ${isCompleted ? 'text-decoration: line-through;' : ''}">${escapeHtml(workout.name)}</p>
-                    <p style="font-size: 0.85em; color: var(--text-secondary); margin: 0;">${translateAppText('Własne ćwiczenie')}</p>
+                    <p class="workout-entry-name">${escapeHtml(workout.name)}</p>
+                    <p class="workout-entry-date">${translateAppText('Trening własny')}</p>
                 </div>
-                <button onclick="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" style="padding: 0.45rem 0.75rem; background: ${isCompleted ? 'linear-gradient(145deg, #22c55e, #15803d)' : 'linear-gradient(145deg, var(--primary-color), #2563eb)'}; color: white; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; font-weight: 700;">${isCompleted ? '✔ ' + translateAppText('Gotowe') : translateAppText('Zrób dziś')}</button>
+                <div class="workout-card-actions">
+                    <button type="button" onclick="toggleWorkoutComplete(${escapeHtml(JSON.stringify(workout.id))})" title="${isCompleted ? 'Usuń z dzisiejszego dziennika' : 'Dodaj do dzisiejszego dziennika'}">${isCompleted ? 'Usuń zapis' : '+ Dodaj do dziennika'}</button>
+                </div>
             </article>
         `);
             });
@@ -6563,7 +6607,7 @@ function updateWorkoutsDisplay() {
     }
     
     const viewHtml = viewHtmlParts.length === 0
-        ? `<p style="color: #999; font-size: 0.9em;">${translateAppText('Brak workoutów w tej kategorii. Zmień filtr, aby zobaczyć inne treningi.')}</p>`
+        ? `<p style="color: #999; font-size: 0.9em;">${translateAppText('Brak treningów w tej kategorii. Zmień filtr, aby zobaczyć inne.')}</p>`
         : viewHtmlParts.join('');
     
     // Update settings view (no checkboxes)
@@ -6586,6 +6630,9 @@ function updateWorkoutsDisplay() {
             workoutStatusMsg.style.display = 'none';
             workoutsContent.style.display = 'block';
         } else {
+            workoutStatusMsg.textContent = !AppData.settings.workoutsEnabled
+                ? translateAppText('Treningi są wyłączone. Włącz je w ustawieniach, aby korzystać z dziennika.')
+                : translateAppText('Nie masz jeszcze treningów na liście. Dodaj film lub własny trening powyżej.');
             workoutStatusMsg.style.display = 'block';
             workoutsContent.style.display = 'none';
         }
@@ -6597,7 +6644,7 @@ function toggleWorkoutComplete(videoId) {
         AppData.completedWorkouts = {};
     }
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayKey();
     const workoutKey = String(videoId).trim();
     const todayEntries = normalizeCompletedWorkoutEntries(AppData.completedWorkouts[today]);
     const index = todayEntries.indexOf(workoutKey);
@@ -6605,12 +6652,12 @@ function toggleWorkoutComplete(videoId) {
     if (index > -1) {
         todayEntries.splice(index, 1);
         AppData.completedWorkouts[today] = todayEntries;
-        showNotification('⏱️ Workout oznaczony jako nieukończony', 'info');
+        showNotification('⏱️ Usunięto trening z dzisiejszego dziennika', 'info');
     } else {
         todayEntries.push(workoutKey);
         AppData.completedWorkouts[today] = Array.from(new Set(todayEntries));
         playClickSound();
-        showNotification('✅ Workout ukończony!', 'success');
+        showNotification('✅ Trening dodany do dzisiejszego dziennika', 'success');
     }
     
     saveData();
@@ -6661,7 +6708,7 @@ function addDayWorkout(day) {
     
     const isDuplicate = AppData.weeklyWorkouts[day].some(w => w.videoId === videoId);
     if (isDuplicate) {
-        showNotification('⚠️ Ten workout jest już dodany!', 'warning');
+        showNotification('⚠️ Ten trening jest już dodany do tego dnia', 'warning');
         return;
     }
     
@@ -6677,7 +6724,7 @@ function addDayWorkout(day) {
     renderDayWorkouts(day);
     updateWorkoutsDisplay();
     updateStats();
-    showNotification('✅ Workout dodany!', 'success');
+    showNotification('✅ Trening dodany do planu dnia', 'success');
 }
 
 function addDayCustomWorkout(day) {
@@ -6727,7 +6774,7 @@ function removeDayWorkout(day, id) {
     renderDayWorkouts(day);
     updateWorkoutsDisplay();
     updateStats();
-    showNotification('🗑️ Workout usunięty', 'success');
+    showNotification('🗑️ Trening usunięty z planu dnia', 'success');
 }
 
 function renderDayWorkouts(day) {

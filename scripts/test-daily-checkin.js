@@ -24,7 +24,7 @@ const context = {
     head: { appendChild() {} },
     documentElement: { style: { setProperty() {} } },
     addEventListener() {},
-    createElement() { return { style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, remove() {} }; },
+    createElement() { return { style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, addEventListener() {}, remove() {} }; },
     getElementById(id) {
       if (id === 'dailyReflectionInput') return reflectionInput;
       if (id === 'dailyReflectionCount') return { textContent: '' };

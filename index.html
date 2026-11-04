@@ -149,7 +149,7 @@
             <a href="#" class="nav-link" data-view="calendar">📅 Kalendarz</a>
             <a href="#" class="nav-link" data-view="rewards">🎁 Nagrody</a>
             <a href="#" class="nav-link" data-view="stats">📊 Statystyki</a>
-            <a href="#" class="nav-link" data-view="workouts">💪 Workouty</a>
+            <a href="#" class="nav-link" data-view="workouts">💪 Treningi</a>
             <a href="#" class="nav-link" data-view="rules">📜 Zasady</a>
             <a href="#" class="nav-link" data-view="gallery">🖼️ Galeria</a>
             <a href="#" class="nav-link" data-view="badges">🏆 Odznaki</a>
@@ -468,7 +468,7 @@
                 </section>
 
                 <section class="card" id="workoutsStatsCard" style="display: none;">
-                    <h2>💪 Postęp workoutów</h2>
+                    <h2>💪 Postęp treningów</h2>
                     <p style="font-size: 0.9em; color: #666; margin-top: -10px; margin-bottom: 10px;">Ukończone podczas challenge'u</p>
                     <div class="chart-container">
                         <svg class="circle-chart" viewBox="0 0 200 200">
@@ -477,7 +477,7 @@
                         </svg>
                         <div class="chart-center-text">
                             <span class="chart-percent" id="workoutsPercent">0%</span>
-                            <span class="chart-label" id="workoutsLabel">0 workoutów</span>
+                            <span class="chart-label" id="workoutsLabel">0/150 treningów</span>
                         </div>
                     </div>
                 </section>
@@ -547,65 +547,115 @@
         <div class="view" id="view-workouts">
             <div class="workouts-shell">
                 <section class="hero-card hero-copy">
-                    <p class="eyebrow">Workout planner</p>
-                    <h2>💪 Workouty – uporządkowane i gotowe do codziennej roboty</h2>
-                    <p>Teraz treningi są podzielone na kategorie, masz szybki zapis biegu, podświetlenie partii ciała i listę filmów z YouTube bez rozjeżdżania całego panelu.</p>
+                    <p class="eyebrow">Treningi</p>
+                    <h2>💪 Twoje treningi</h2>
+                    <p>Dodaj film lub własny trening. Po ćwiczeniach zapisz wykonanie w dzienniku. Żaden trening nie powtarza się jako codzienny obowiązek.</p>
                 </section>
 
                 <div class="workouts-grid">
                     <section class="card workout-panel-card">
-                        <h3>🏃 Bieg / aktywność</h3>
-                        <p class="panel-copy">Zapisz dzisiejszy bieg, czas i rekord, a aplikacja pokaże Ci, jak wygląda Twój progres.</p>
+                        <h3>🏃 Bieg lub spacer</h3>
+                        <p class="panel-copy">Zapisz dystans lub czas. Biegi i spacery są liczone osobno.</p>
                         <div class="workout-inline-fields">
+                            <select id="runActivityTypeSelect" aria-label="Rodzaj aktywności">
+                                <option value="running">🏃 Bieg</option>
+                                <option value="walking">🚶 Spacer</option>
+                            </select>
                             <input type="number" id="runDistanceInput" min="0" step="0.1" placeholder="km">
                             <input type="number" id="runDurationInput" min="0" step="1" placeholder="min">
-                            <button class="btn-primary" id="saveRunBtn">Zapisz bieg</button>
+                            <button class="btn-primary" id="saveRunBtn">Zapisz aktywność</button>
                         </div>
                         <div id="runSummaryBox" class="mini-stat-box">Brak danych jeszcze dziś.</div>
                     </section>
 
                     <section class="card workout-panel-card">
-                        <h3>🦾 Siłownia / partie ciała</h3>
-                        <p class="panel-copy">Wybierz partie, które dziś ćwiczyłaś i od razu zobaczysz swój plan w jednym miejscu.</p>
+                        <h3>🦾 Partie ciała</h3>
+                        <p class="panel-copy">Zapisz partie po treningu. „Całe ciało” zastępuje wybór pojedynczych partii.</p>
                         <div id="bodyPartChips" class="chip-grid">
+                            <button class="body-part-chip" data-part="whole_body">Całe ciało</button>
+                            <button class="body-part-chip" data-part="glutes">Pośladki</button>
                             <button class="body-part-chip" data-part="nogi">Nogi</button>
                             <button class="body-part-chip" data-part="plecy">Plecy</button>
                             <button class="body-part-chip" data-part="klatka">Klatka</button>
                             <button class="body-part-chip" data-part="ramiona">Ramiona</button>
+                            <button class="body-part-chip" data-part="barki">Barki</button>
+                            <button class="body-part-chip" data-part="biceps">Biceps</button>
+                            <button class="body-part-chip" data-part="triceps">Triceps</button>
                             <button class="body-part-chip" data-part="core">Core</button>
+                            <button class="body-part-chip" data-part="lydki">Łydki</button>
                             <button class="body-part-chip" data-part="stretch">Rozciąganie</button>
                         </div>
                         <div id="focusSummaryBox" class="mini-stat-box">Brak wybranych partii.</div>
                     </section>
 
                     <section class="card workout-panel-card">
-                        <h3>🎥 Filmy / zadania</h3>
-                        <p class="panel-copy">Wszystkie treningi z YouTube i własne zadania są teraz w jednej, czytelnej sekcji z odznaką „wykonane dziś”.</p>
+                        <h3>📅 Dzisiejszy zapis</h3>
+                        <p class="panel-copy">Podsumowanie pokazuje wyłącznie wykonania zapisane na dziś.</p>
                         <div id="todayWorkoutSummary" class="mini-stat-box">Ładuję dzisiejsze treningi…</div>
                     </section>
                 </div>
 
-                <div class="card workout-panel-card" style="margin-bottom: 1rem;">
-                    <h3>💪 Trening bez filmu</h3>
-                    <p class="panel-copy">Dodaj własny trening bez linku YouTube, np. bieg, interwały, rower, szybki trening siłowy lub inne ćwiczenie.</p>
-                    <div class="workout-inline-fields">
-                        <input type="text" id="manualWorkoutNameInput" placeholder="Np. Bieg 5 km, interwały, rower..." style="flex: 1; min-width: 220px;">
-                        <button class="btn-primary" id="saveManualWorkoutBtn">➕ Dodaj trening</button>
+                <section class="card workout-panel-card workout-add-panel">
+                    <h3>Dodaj trening</h3>
+                    <div class="workout-add-grid">
+                        <div class="workout-add-option">
+                            <label for="workoutURLInput">Film z YouTube</label>
+                            <div class="workout-inline-fields">
+                                <input type="url" id="workoutURLInput" placeholder="Wklej link do filmu">
+                                <select id="workoutCategorySelect" aria-label="Kategoria treningu">
+                                    <option value="running">🏃 Bieganie</option>
+                                    <option value="walking">🚶 Spacer</option>
+                                    <option value="cardio">❤️ Cardio</option>
+                                    <option value="dance">💃 Taniec</option>
+                                    <option value="strength">💪 Trening siłowy</option>
+                                    <option value="gym">🦾 Siłownia</option>
+                                    <option value="hiit">⚡ HIIT</option>
+                                    <option value="yoga">🧘 Joga</option>
+                                    <option value="pilates">🤸 Pilates</option>
+                                    <option value="mobility">🤸 Mobilność</option>
+                                    <option value="stretch">🧘 Rozciąganie</option>
+                                    <option value="cycling">🚴 Rower</option>
+                                    <option value="boxing">🥊 Boks</option>
+                                    <option value="video">🎥 Inne</option>
+                                </select>
+                                <button class="btn-primary" id="btnAddWorkout">Dodaj film</button>
+                            </div>
+                        </div>
+                        <div class="workout-add-option">
+                            <label for="manualWorkoutNameInput">Własny trening</label>
+                            <div class="workout-inline-fields">
+                                <input type="text" id="manualWorkoutNameInput" placeholder="Np. Rower, interwały, pompki">
+                                <button class="btn-primary" id="saveManualWorkoutBtn">Dodaj trening</button>
+                            </div>
+                        </div>
                     </div>
-                </div>
+                </section>
 
-                <p id="workoutStatusMsg" class="workout-empty-state">Workouty wyłączone. Włącz je w ustawieniach!</p>
+                <p id="workoutStatusMsg" class="workout-empty-state">Treningi są wyłączone. Włącz je w ustawieniach.</p>
                 <div id="workoutsContent" style="display: none;">
                     <div class="card workout-panel-card" style="margin-bottom: 1rem;">
-                        <h3>🗂️ Filtry kategorii</h3>
-                        <p class="panel-copy">Szybko przełączaj widok między bieganiem, siłownią, rozciąganiem i filmami z YouTube.</p>
-                        <div id="workoutCategoryFilter" class="chip-grid">
-                            <button class="body-part-chip active" data-filter="all">Wszystkie</button>
-                            <button class="body-part-chip" data-filter="running">🏃 Bieganie</button>
-                            <button class="body-part-chip" data-filter="gym">🦾 Siłownia</button>
-                            <button class="body-part-chip" data-filter="stretch">🧘 Rozciąganie</button>
-                            <button class="body-part-chip" data-filter="video">🎥 Film</button>
-                            <button class="body-part-chip" data-filter="custom">💪 Własne</button>
+                        <h3>Twoje treningi</h3>
+                        <p class="panel-copy">Odtwórz film albo dodaj wykonany trening do dzisiejszego dziennika.</p>
+                        <div class="workout-filter-control">
+                            <label for="workoutFilterSelect">Filtruj kategorię</label>
+                            <select id="workoutFilterSelect">
+                                <option value="all">Wszystkie kategorie</option>
+                                <option value="running">🏃 Bieganie</option>
+                                <option value="walking">🚶 Spacer</option>
+                                <option value="cardio">❤️ Cardio</option>
+                                <option value="dance">💃 Taniec</option>
+                                <option value="strength">💪 Trening siłowy</option>
+                                <option value="gym">🦾 Siłownia</option>
+                                <option value="hiit">⚡ HIIT</option>
+                                <option value="yoga">🧘 Joga</option>
+                                <option value="pilates">🤸 Pilates</option>
+                                <option value="mobility">🤸 Mobilność</option>
+                                <option value="stretch">🧘 Rozciąganie</option>
+                                <option value="cycling">🚴 Rower</option>
+                                <option value="boxing">🥊 Boks</option>
+                                <option value="video">🎥 Inne</option>
+                                <option value="custom">💪 Własne treningi</option>
+                            </select>
                         </div>
                     </div>
                     <div id="workoutsViewList" class="workout-list"></div>
@@ -1068,14 +1118,14 @@
                     <div class="setting-item">
                         <label>
                             <input type="checkbox" id="workoutsToggleMain">
-                            Włącz workouty
+                            Włącz treningi
                         </label>
-                        <small style="display: block; margin-top: 0.5rem;">Pokaż sekcję workoutów w głównym widoku 💪</small>
+                        <small style="display: block; margin-top: 0.5rem;">Pokaż dziennik treningów w głównym widoku.</small>
                     </div>
                     <div class="setting-item" id="workoutsGoalSetting">
-                        <label>Cel workoutów:</label>
+                        <label>Cel treningów:</label>
                         <input type="number" id="workoutsGoal" value="150" min="1" step="10">
-                        <small>Całkowity cel workoutów do zrobienia przez całe wyzwanie</small>
+                        <small>Liczba treningów do zapisania w dzienniku podczas całego wyzwania.</small>
                     </div>
                     <div class="setting-item">
                         <label>Dni odpoczynku:</label>
@@ -1203,40 +1253,17 @@
                 </section>
 
                 <section class="settings-section" id="workoutsSettingsSection">
-                    <h2>💪 Workouty - Zarządzanie</h2>
+                    <h2>💪 Treningi - zarządzanie</h2>
                     <div class="setting-item">
                         <label>
                             <input type="checkbox" id="weeklyWorkoutsToggle">
-                            Dostosuj workouty do dnia tygodnia
+                            Ustaw opcjonalny plan tygodniowy
                         </label>
-                        <small style="display: block; margin-top: 0.5rem;">Zamiast tych samych workoutów każdego dnia, możesz ustawić różne workouty dla każdego dnia tygodnia 🗓️</small>
+                        <small style="display: block; margin-top: 0.5rem;">Domyślnie treningi są tylko biblioteką. Włącz plan, jeśli chcesz przypisać konkretne pozycje do dni tygodnia; to nadal nie wymusza ich wykonania.</small>
                     </div>
                         
                         <div id="normalWorkoutsConfig">
-                            <div class="setting-item">
-                                <label>Dodaj link YouTube:</label>
-                                <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                                    <input type="text" id="workoutURLInput" placeholder="https://www.youtube.com/watch?v=..." style="flex: 1; min-width: 260px;">
-                                    <select id="workoutCategorySelect" style="padding: 0.65rem 0.8rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary); font-family: var(--font-family);">
-                                        <option value="running">🏃 Bieganie</option>
-                                        <option value="gym">🦾 Siłownia</option>
-                                        <option value="stretch">🧘 Rozciąganie</option>
-                                        <option value="video">🎥 Film</option>
-                                    </select>
-                                    <button class="btn-add-workout" id="btnAddWorkout">➕ Dodaj</button>
-                                </div>
-                                <small style="display: block; margin-top: 0.5rem; color: #999;">Wklej link do YouTube z ćwiczeniami i przypisz kategorię dla lepszego porządku.</small>
-                            </div>
                             <div id="workoutsList" style="margin-top: 1rem;"></div>
-                            
-                            <div class="setting-item" style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
-                                <label>Dodaj własne ćwiczenie (bez YouTube):</label>
-                                <div style="display: flex; gap: 0.5rem;">
-                                    <input type="text" id="customWorkoutInput" placeholder="Nazwa ćwiczenia, np. Pompki 50x" style="flex: 1;">
-                                    <button class="btn-add-workout" id="btnAddCustomWorkout">➕ Dodaj</button>
-                                </div>
-                                <small style="display: block; margin-top: 0.5rem; color: #999;">Własne ćwiczenia bez wideo 💪</small>
-                            </div>
                             <div id="customWorkoutsList" style="margin-top: 1rem;"></div>
                         </div>
                         
