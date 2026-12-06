@@ -1,7 +1,7 @@
 // 🌸 Kawaii Quest - Service Worker
 // Obsługuje PWA, cache, i widgety
 
-const CACHE_NAME = 'kawaii-quest-v12';
+const CACHE_NAME = 'kawaii-quest-v13';
 const APP_BASE_URL = new URL('./', self.location.href);
 const APP_BASE_PATH = APP_BASE_URL.pathname;
 const urlsToCache = [

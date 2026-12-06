@@ -4434,6 +4434,7 @@ function initSettings() {
 
                         onControllerChange = () => {
                             finishRefresh('✅ Nowa wersja aplikacji została aktywowana.');
+                            window.location.reload();
                         };
 
                         navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
@@ -4449,6 +4450,7 @@ function initSettings() {
                                 }
                                 if (registration.installing) return;
                                 finishRefresh('✅ Aplikacja jest już aktualna.');
+                                window.location.reload();
                             })
                             .catch((error) => {
                                 console.warn('Błąd podczas aktualizacji Service Workera:', error);
