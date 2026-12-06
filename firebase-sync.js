@@ -14,8 +14,14 @@ window.firebaseRealtimeSyncActive = false;
 window.firebaseLastError = null;
 window.firebaseLastWriteAttempt = null;
 window.firebaseLastReadAttempt = null;
+window.firebaseSyncPausedReason = null;
 
 function updateSyncStatus(status, message, icon) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && status !== 'error') {
+        status = 'syncing';
+        message = 'Oczekiwanie na połączenie';
+        icon = '📴';
+    }
     const syncStatus = document.getElementById('syncStatus');
     const syncStatusIcon = document.getElementById('syncStatusIcon');
     const syncStatusText = document.getElementById('syncStatusText');
@@ -245,10 +251,12 @@ function onUserLogin(user) {
             updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
             const loaded = await loadDataFromFirestore();
             if (!loaded) {
+                window.firebaseSyncPausedReason = 'cloud-data-deleted';
                 setupRealtimeSync();
                 updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
                 return;
             }
+            window.firebaseSyncPausedReason = null;
             updateSyncStatus('connected', 'Połączono', '✅');
         } catch (err) {
             window.firebaseLastError = err.message;
@@ -343,18 +351,26 @@ async function syncNow() {
             AppData.lastModified = Date.now();
             localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
         }
-        return;
+        return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        window.firebaseLastError = null;
+        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+        return false;
     }
     updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
     try {
         const loaded = await loadDataFromFirestore();
         if (loaded === false) {
             window.firebaseLastError = null;
+            window.firebaseSyncPausedReason = 'cloud-data-deleted';
             updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
-            return;
+            return false;
         }
         await saveDataToFirestore();
+        window.firebaseSyncPausedReason = null;
         updateSyncStatus('connected', 'Zsynchronizowano', '✅');
+        return true;
     } catch (error) {
         window.firebaseLastError = window.firebaseLastError || `SYNC: ${error.code || 'unknown'} - ${error.message}`;
         updateSyncStatus('error', 'Błąd synchronizacji', '❌');
@@ -511,6 +527,7 @@ function setupRealtimeSync() {
     }, (error) => {
         window.firebaseLastError = `REALTIME: ${error.code} - ${error.message}`;
         window.firebaseRealtimeSyncActive = false;
+        updateSyncStatus('error', 'Synchronizacja w tle przerwana', '⚠️');
     });
     window.firebaseRealtimeSyncActive = true;
 }
@@ -619,10 +636,22 @@ async function initFirebaseSync() {
         authStateInitialized = true;
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && typeof window.syncNow === 'function') window.syncNow();
+        if (document.visibilityState === 'visible' && typeof window.syncNow === 'function') {
+            window.syncNow().catch(error => {
+                console.warn('Nie udało się zsynchronizować po powrocie do aplikacji:', error);
+            });
+        }
     });
     window.addEventListener('online', () => {
-        if (typeof window.syncNow === 'function') window.syncNow();
+        if (typeof window.syncNow === 'function') {
+            window.syncNow().catch(error => {
+                console.warn('Nie udało się zsynchronizować po odzyskaniu połączenia:', error);
+            });
+        }
+    });
+    window.addEventListener('offline', () => {
+        window.firebaseSyncPausedReason = 'offline';
+        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
     });
     window.addEventListener('beforeunload', async (e) => {
         try {

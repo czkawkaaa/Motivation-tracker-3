@@ -4587,10 +4587,16 @@ function initSyncUI() {
     if (btnSyncNow) btnSyncNow.addEventListener('click', async () => {
         if (typeof window.syncNow === 'function') {
             try {
-                await window.syncNow();
+                const synchronized = await window.syncNow();
                 if (AppData && AppData.lastModified) updateLastSync(AppData.lastModified);
                 updateSyncStatus();
-                showNotification && showNotification('🔄 Synchronizacja zakończona', 'success');
+                if (synchronized) {
+                    showNotification && showNotification('🔄 Synchronizacja zakończona', 'success');
+                } else if (navigator.onLine === false) {
+                    showNotification && showNotification('📴 Synchronizacja poczeka na połączenie z Internetem', 'warning');
+                } else {
+                    showNotification && showNotification('⚠️ Synchronizacja została wstrzymana. Sprawdź dane i status błędów.', 'warning');
+                }
             } catch (error) {
                 updateSyncStatus();
                 showNotification && showNotification('❌ Synchronizacja nieudana: ' + error.message, 'error');
