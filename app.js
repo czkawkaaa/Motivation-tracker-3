@@ -4246,46 +4246,34 @@ function initSettings() {
             playClickSound(); // Dźwięk kliknięcia
             if (confirm('⚠️ Czy na pewno chcesz zresetować cały postęp? Ta akcja jest nieodwracalna!')) {
                 if (confirm('🚨 Ostatnie ostrzeżenie! Wszystkie dane zostaną usunięte bezpowrotnie!')) {
+                    let resetSavedLocally = false;
                     try {
-                        // Zapisz nowy stan zamiast zostawiać pusty localStorage.
-                        // Pusty stan może zostać zastąpiony starym snapshotem z chmury.
-                        const resetData = {
-                            challenge: {
-                                currentDay: 0,
-                                totalDays: AppData.settings.challengeLength || 75,
-                                completedDays: [],
-                                cycleStartedAt: Date.now()
-                            },
-                            streak: 0,
-                            longestStreak: 0,
-                            steps: {},
-                            mood: {},
-                            studyHours: {},
-                            completedTasks: {},
-                            completedWorkouts: {},
-                            runLog: {},
-                            workoutFocus: {},
-                            gallery: [],
-                            rewards: [],
-                            rewardsGoal: '',
-                            badges: {},
-                            tasks: AppData.tasks,
-                            weeklyTasks: AppData.weeklyTasks,
-                            weeklyWorkouts: AppData.weeklyWorkouts,
-                            settings: AppData.settings,
-                            lastModified: Date.now()
-                        };
+                        const resetData = JSON.parse(JSON.stringify(DEFAULT_APP_DATA));
+                        resetData.challenge.cycleStartedAt = Date.now();
+                        resetData.lastModified = Date.now();
 
                         Object.keys(AppData).forEach(key => delete AppData[key]);
                         Object.assign(AppData, resetData);
                         saveData();
+                        resetSavedLocally = true;
+                        ['kawaiiQuestData_backup', 'kawaiiQuestData_cloudDeletionBackup']
+                            .forEach(key => localStorage.removeItem(key));
                         updateAllDisplays();
+                        if (typeof window.flushPendingFirestoreSave === 'function') {
+                            await window.flushPendingFirestoreSave();
+                        }
+
                         const startChallengeBtn = document.getElementById('startChallengeBtn');
                         if (startChallengeBtn) startChallengeBtn.style.display = 'block';
                         console.log('✅ Postęp wyzwania został zresetowany');
+                        showNotification('✅ Dane, odznaki i plany treningów zostały zresetowane.', 'success');
                     } catch (error) {
                         console.error('❌ Błąd podczas resetowania:', error);
-                        alert('Wystąpił błąd podczas resetowania. Spróbuj ponownie.');
+                        if (resetSavedLocally) {
+                            showNotification('⚠️ Dane zresetowano na tym urządzeniu, ale nie udało się potwierdzić resetu w chmurze. Sprawdź synchronizację.', 'error');
+                        } else {
+                            alert('Wystąpił błąd podczas resetowania. Spróbuj ponownie.');
+                        }
                     }
                 }
             }
