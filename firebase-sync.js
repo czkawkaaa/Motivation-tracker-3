@@ -15,9 +15,14 @@ window.firebaseLastError = null;
 window.firebaseLastWriteAttempt = null;
 window.firebaseLastReadAttempt = null;
 window.firebaseSyncPausedReason = null;
+let syncInFlight = null;
+
+function isBrowserOffline() {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
 
 function updateSyncStatus(status, message, icon) {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false && status !== 'error') {
+    if (isBrowserOffline() && status !== 'error') {
         status = 'syncing';
         message = 'Oczekiwanie na połączenie';
         icon = '📴';
@@ -75,7 +80,6 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
             ...(Array.isArray(cloud.activityTimes) ? cloud.activityTimes : [])
         ])).sort((a, b) => a - b);
 
-        // completedWorkouts to mapa dat -> tablica id treningów, więc łączymy unią zamiast nadpisywać
         const localMap = local.completedWorkouts || {};
         const cloudMap = cloud.completedWorkouts || {};
         const allKeys = Array.from(new Set([...Object.keys(localMap), ...Object.keys(cloudMap)]));
@@ -93,7 +97,6 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
         merged.activityTimes = Array.isArray(cycleData.activityTimes) ? cycleData.activityTimes : [];
     }
 
-    // challengeHistory to lista zarchiwizowanych wyzwań - łączymy po unikalnym id
     {
         const localHistory = Array.isArray(local.challengeHistory) ? local.challengeHistory : [];
         const cloudHistory = Array.isArray(cloud.challengeHistory) ? cloud.challengeHistory : [];
@@ -107,7 +110,6 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
     merged.rewardsGoal = cloudIsNewer
         ? (cloud.rewardsGoal ?? local.rewardsGoal ?? '')
         : (local.rewardsGoal ?? cloud.rewardsGoal ?? '');
-    // A reset starts a new lifecycle; otherwise completed days are additive.
     merged.challenge = { ...(cloudHasNewerChallenge ? cloud.challenge : local.challenge) };
     if (sameChallenge) {
         const localDays = Array.isArray(local.challenge?.completedDays) ? local.challenge.completedDays : [];
@@ -127,7 +129,6 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
             sunday: [...new Set([...(local.weeklyTasks?.sunday || []), ...(cloud.weeklyTasks?.sunday || [])])]
         };
     }
-    // Deduplikacja zdjęć - Set nie działa dla długich stringów base64, używamy odcisku palca
     if (sameChallenge && (Array.isArray(local.gallery) || Array.isArray(cloud.gallery))) {
         const allPhotos = [...(local.gallery || []), ...(cloud.gallery || [])];
         const seen = new Set();
@@ -142,7 +143,6 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
     } else {
         merged.gallery = Array.isArray(cycleData.gallery) ? cycleData.gallery : [];
     }
-    // Progress and badges belong to a challenge cycle; never restore them from an older cycle.
     merged.badges = { ...(sameChallenge ? (cloudIsNewer ? cloud.badges : local.badges) : cycleData.badges) };
     if (cloudLastModified > (local.lastModified || 0)) merged.settings = { ...(local.settings || {}), ...(cloud.settings || {}) };
     else merged.settings = { ...(cloud.settings || {}), ...(local.settings || {}) };
@@ -193,8 +193,7 @@ async function loginWithGoogle() {
     try {
         updateSyncStatus('syncing', 'Logowanie...', '⏳');
         if (typeof playClickSound === 'function') playClickSound();
-        const result = await signInWithPopup(auth, provider);
-        // onAuthStateChanged zadba o resztę automatycznie
+        await signInWithPopup(auth, provider);
     } catch (error) {
         window.firebaseLastError = error.message;
         updateSyncStatus('error', 'Błąd logowania', '❌');
@@ -214,6 +213,7 @@ async function logout({ skipPendingSave = false } = {}) {
         }
         if (typeof playClickSound === 'function') playClickSound();
         await signOut(auth);
+        window.firebaseSyncPausedReason = null;
         updateSyncStatus('disconnected', 'Rozłączono', '⚠️');
         if (typeof showNotification === 'function') showNotification('👋 Wylogowano pomyślnie', 'success');
     } catch (error) {
@@ -226,9 +226,7 @@ async function logout({ skipPendingSave = false } = {}) {
 function onUserLogin(user) {
     if (!user) return;
     const previousUserId = currentUser && currentUser.uid ? currentUser.uid : null;
-    if (previousUserId && previousUserId === user.uid) {
-        return;
-    }
+    if (previousUserId && previousUserId === user.uid) return;
 
     currentUser = user;
     window.firebaseCurrentUser = user;
@@ -276,13 +274,13 @@ function onUserLogin(user) {
 
 function onUserLogout() {
     const previousUserId = currentUser && currentUser.uid ? currentUser.uid : null;
-    if (!previousUserId) {
-        return;
-    }
+    if (!previousUserId) return;
 
     currentUser = null;
     window.firebaseCurrentUser = null;
     window.firebaseRealtimeSyncActive = false;
+    window.firebaseSyncPausedReason = null;
+    syncInFlight = null;
     const syncStatus = document.getElementById('syncStatus');
     if (syncStatus) syncStatus.style.display = 'none';
     const loginBtn = document.getElementById('loginBtn');
@@ -345,36 +343,47 @@ async function loadDataFromFirestore() {
 }
 
 async function syncNow() {
-    if (!currentUser) {
-        // Brak zalogowania - zapisz tylko lokalnie, cicho
-        if (typeof AppData !== 'undefined') {
-            AppData.lastModified = Date.now();
-            localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
-        }
-        return false;
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        window.firebaseLastError = null;
-        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
-        return false;
-    }
-    updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
-    try {
-        const loaded = await loadDataFromFirestore();
-        if (loaded === false) {
-            window.firebaseLastError = null;
-            window.firebaseSyncPausedReason = 'cloud-data-deleted';
-            updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
+    if (syncInFlight) return syncInFlight;
+
+    syncInFlight = (async () => {
+        if (!currentUser) {
+            if (typeof AppData !== 'undefined') {
+                AppData.lastModified = Date.now();
+                localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
+            }
             return false;
         }
-        await saveDataToFirestore();
-        window.firebaseSyncPausedReason = null;
-        updateSyncStatus('connected', 'Zsynchronizowano', '✅');
-        return true;
-    } catch (error) {
-        window.firebaseLastError = window.firebaseLastError || `SYNC: ${error.code || 'unknown'} - ${error.message}`;
-        updateSyncStatus('error', 'Błąd synchronizacji', '❌');
-        throw error;
+        if (isBrowserOffline()) {
+            window.firebaseSyncPausedReason = 'offline';
+            window.firebaseLastError = null;
+            updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+            return false;
+        }
+        updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
+        try {
+            const loaded = await loadDataFromFirestore();
+            if (loaded === false) {
+                window.firebaseLastError = null;
+                window.firebaseSyncPausedReason = 'cloud-data-deleted';
+                updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
+                return false;
+            }
+            await saveDataToFirestore();
+            window.firebaseSyncPausedReason = null;
+            window.firebaseLastError = null;
+            updateSyncStatus('connected', 'Zsynchronizowano', '✅');
+            return true;
+        } catch (error) {
+            window.firebaseLastError = window.firebaseLastError || `SYNC: ${error.code || 'unknown'} - ${error.message}`;
+            updateSyncStatus('error', 'Błąd synchronizacji', '❌');
+            throw error;
+        }
+    })();
+
+    try {
+        return await syncInFlight;
+    } finally {
+        syncInFlight = null;
     }
 }
 
@@ -383,14 +392,25 @@ async function forcePull() {
         if (typeof showNotification === 'function') showNotification('⚠️ Musisz być zalogowany aby pobrać dane z chmury', 'warning');
         return;
     }
+    if (isBrowserOffline()) {
+        window.firebaseSyncPausedReason = 'offline';
+        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+        return;
+    }
     updateSyncStatus('syncing', 'Pobieranie z chmury...', '⬇️');
     try {
         const docRef = doc(db, 'users', currentUser.uid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const cloud = docSnap.data();
+            if (cloud.deleted === true || cloud.data === null) {
+                window.firebaseSyncPausedReason = 'cloud-data-deleted';
+                updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
+                return;
+            }
             if (cloud.data) {
                 applySnapshotFromSource(cloud.data, cloud.lastModified || Date.now());
+                window.firebaseSyncPausedReason = null;
                 updateSyncStatus('connected', 'Dane pobrane!', '✅');
                 if (typeof showNotification === 'function') showNotification('✅ Dane pobrane z chmury!', 'success');
             } else {
@@ -414,9 +434,15 @@ async function forcePush() {
         if (typeof showNotification === 'function') showNotification('⚠️ Musisz być zalogowany aby wysłać dane do chmury', 'warning');
         return;
     }
+    if (isBrowserOffline()) {
+        window.firebaseSyncPausedReason = 'offline';
+        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+        return;
+    }
     updateSyncStatus('syncing', 'Wysyłanie do chmury...', '⬆️');
     try {
         await saveDataToFirestore();
+        window.firebaseSyncPausedReason = null;
         updateSyncStatus('connected', 'Dane wysłane!', '✅');
         if (typeof showNotification === 'function') showNotification('✅ Dane wysłane do chmury!', 'success');
     } catch (error) {
@@ -438,6 +464,9 @@ async function saveDataToFirestore() {
             localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
         }
         return;
+    }
+    if (isBrowserOffline()) {
+        throw new Error('Brak połączenia z Internetem');
     }
     window.firebaseLastWriteAttempt = new Date().toISOString();
     if (typeof AppData === 'undefined') return;
@@ -492,6 +521,11 @@ function setupRealtimeSync() {
     const docRef = doc(db, 'users', currentUser.uid);
     unsubscribeSnapshot = onSnapshot(docRef, (docSnap) => {
         window.firebaseRealtimeSyncActive = true;
+        if (isBrowserOffline()) {
+            window.firebaseSyncPausedReason = 'offline';
+            updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+            return;
+        }
         if (docSnap.exists()) {
             const cloudData = docSnap.data();
             if (cloudData.deleted === true || cloudData.data === null) {
@@ -504,15 +538,17 @@ function setupRealtimeSync() {
                 }
                 if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
                 window.firebaseRealtimeSyncActive = false;
+                window.firebaseSyncPausedReason = 'cloud-data-deleted';
                 try {
                     const prev = localStorage.getItem('kawaiiQuestData');
                     if (prev) localStorage.setItem('kawaiiQuestData_cloudDeletionBackup', prev);
                 } catch (e) {}
+                updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
                 return;
             }
             if (sessionStorage.getItem('deletionReload')) sessionStorage.removeItem('deletionReload');
             if (sessionStorage.getItem('cloudDeletionPending')) sessionStorage.removeItem('cloudDeletionPending');
-            
+            window.firebaseSyncPausedReason = null;
             if (typeof AppData !== 'undefined') {
                 const cloudLastModified = Number(cloudData.lastModified || 0);
                 const localLastModified = Number(AppData.lastModified || 0);
@@ -540,22 +576,25 @@ async function performScheduledSave() {
     while (_saveInFlight) {
         try {
             await _saveInFlight;
-        } catch {
-            // A failed save must not prevent a newer queued snapshot from being attempted.
-        }
+        } catch {}
     }
     const waiters = _saveWaiters;
     _saveWaiters = [];
     if (waiters.length === 0) return;
+    if (isBrowserOffline()) {
+        window.firebaseSyncPausedReason = 'offline';
+        updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
+        waiters.forEach(({ resolve }) => resolve(false));
+        return;
+    }
     const savePromise = saveDataToFirestore();
     _saveInFlight = savePromise;
     try {
         await savePromise;
-        waiters.forEach(({ resolve }) => resolve());
+        waiters.forEach(({ resolve }) => resolve(true));
     } catch (error) {
         updateSyncStatus('error', 'Błąd zapisu do chmury', '❌');
         waiters.forEach(({ reject }) => reject(error));
-        throw error;
     } finally {
         if (_saveInFlight === savePromise) _saveInFlight = null;
     }
@@ -570,7 +609,7 @@ async function flushPendingFirestoreSave() {
     }
     if (_saveInFlight) {
         await _saveInFlight;
-    } else {
+    } else if (!isBrowserOffline()) {
         await saveDataToFirestore();
     }
 }
@@ -586,9 +625,7 @@ function scheduleSaveToFirestore(delay = 800) {
             _saveTimer = null;
             try {
                 await performScheduledSave();
-            } catch {
-                // The returned promises carry the failure to their callers.
-            }
+            } catch {}
         }, delay);
     });
 }
@@ -635,30 +672,41 @@ async function initFirebaseSync() {
 
         authStateInitialized = true;
     });
+
+    let visibilitySyncTimer = null;
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && typeof window.syncNow === 'function') {
-            window.syncNow().catch(error => {
-                console.warn('Nie udało się zsynchronizować po powrocie do aplikacji:', error);
-            });
+        if (document.visibilityState === 'visible' && typeof window.syncNow === 'function' && !isBrowserOffline()) {
+            if (visibilitySyncTimer) clearTimeout(visibilitySyncTimer);
+            visibilitySyncTimer = setTimeout(() => {
+                window.syncNow().catch(error => {
+                    console.warn('Nie udało się zsynchronizować po powrocie do aplikacji:', error);
+                });
+            }, 300);
         }
     });
+
     window.addEventListener('online', () => {
+        window.firebaseSyncPausedReason = null;
         if (typeof window.syncNow === 'function') {
-            window.syncNow().catch(error => {
-                console.warn('Nie udało się zsynchronizować po odzyskaniu połączenia:', error);
-            });
+            setTimeout(() => {
+                window.syncNow().catch(error => {
+                    console.warn('Nie udało się zsynchronizować po odzyskaniu połączenia:', error);
+                });
+            }, 300);
         }
     });
+
     window.addEventListener('offline', () => {
         window.firebaseSyncPausedReason = 'offline';
         updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
     });
-    window.addEventListener('beforeunload', async (e) => {
+
+    window.addEventListener('beforeunload', async () => {
+        if (isBrowserOffline()) return;
         try {
             if (typeof window.flushPendingFirestoreSave === 'function') {
                 await window.flushPendingFirestoreSave();
             }
-            if (typeof window.forcePush === 'function') { await window.forcePush(); }
         } catch (err) {
             console.warn('⚠️ Nie udało się zapisać danych przed zamknięciem:', err);
         }
