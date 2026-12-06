@@ -60,6 +60,8 @@ let writes = 0;
 const syncStatuses = [];
 const syncContext = vm.createContext({
   currentUser: { uid: 'user-1' },
+  syncInFlight: null,
+  isBrowserOffline: () => false,
   window: { firebaseLastError: 'stale sync error' },
   AppData: {},
   loadDataFromFirestore: async () => false,
@@ -87,11 +89,32 @@ const loginContext = vm.createContext({
   loadDataFromFirestore: async () => false,
   setupRealtimeSync: () => { realtimeStarts += 1; },
   updateSyncStatus() {},
+  formatFirebaseError: (operation, error) => `${operation}: ${error?.code || 'unknown'} - ${error?.message || 'Nieznany błąd'}`,
   setTimeout
 });
 vm.runInContext(`${onUserLoginFunction}`, loginContext);
 loginContext.onUserLogin({ uid: 'user-1', displayName: 'Test User' });
 await new Promise(resolve => setTimeout(resolve, 0));
 assert.equal(realtimeStarts, 1, 'realtime sync should start after a guarded cloud load');
+
+let failedReadRealtimeStarts = 0;
+const failedReadContext = vm.createContext({
+  currentUser: null,
+  unsubscribeSnapshot: null,
+  window: {},
+  document: { getElementById: id => domElements.get(id) },
+  loadDataFromFirestore: async () => {
+    throw Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' });
+  },
+  setupRealtimeSync: () => { failedReadRealtimeStarts += 1; },
+  updateSyncStatus() {},
+  formatFirebaseError: (operation, error) => `${operation}: ${error?.code || 'unknown'} - ${error?.message || 'Nieznany błąd'}`,
+  setTimeout
+});
+vm.runInContext(`${onUserLoginFunction}`, failedReadContext);
+failedReadContext.onUserLogin({ uid: 'user-2', displayName: 'Test User' });
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(failedReadRealtimeStarts, 1, 'realtime sync should still be attempted after an initial read failure');
+assert.match(failedReadContext.window.firebaseLastError, /^SYNC: permission-denied -/, 'read failures should keep a detailed sync error');
 
 console.log('firebase sync recovery regression tests passed');

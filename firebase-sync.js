@@ -185,6 +185,12 @@ function requireFirebaseAccess() {
     return true;
 }
 
+function formatFirebaseError(operation, error) {
+    const code = error?.code || 'unknown';
+    const message = error?.message || 'Nieznany błąd';
+    return `${operation}: ${code} - ${message}`;
+}
+
 async function loginWithGoogle() {
     if (!requireFirebaseAccess()) return;
     console.log('🔐 loginWithGoogle called!');
@@ -195,7 +201,7 @@ async function loginWithGoogle() {
         if (typeof playClickSound === 'function') playClickSound();
         await signInWithPopup(auth, provider);
     } catch (error) {
-        window.firebaseLastError = error.message;
+        window.firebaseLastError = formatFirebaseError('LOGIN', error);
         updateSyncStatus('error', 'Błąd logowania', '❌');
         if (typeof showNotification === 'function') showNotification('❌ Błąd logowania: ' + error.message, 'error');
     }
@@ -217,7 +223,7 @@ async function logout({ skipPendingSave = false } = {}) {
         updateSyncStatus('disconnected', 'Rozłączono', '⚠️');
         if (typeof showNotification === 'function') showNotification('👋 Wylogowano pomyślnie', 'success');
     } catch (error) {
-        window.firebaseLastError = error.message;
+        window.firebaseLastError = formatFirebaseError('LOGOUT', error);
         updateSyncStatus('error', 'Błąd wylogowania', '❌');
         if (typeof showNotification === 'function') showNotification('❌ Błąd wylogowania', 'error');
     }
@@ -257,16 +263,15 @@ function onUserLogin(user) {
             window.firebaseSyncPausedReason = null;
             updateSyncStatus('connected', 'Połączono', '✅');
         } catch (err) {
-            window.firebaseLastError = err.message;
+            window.firebaseLastError = window.firebaseLastError || formatFirebaseError('SYNC', err);
             updateSyncStatus('error', 'Błąd synchronizacji', '❌');
-            return;
         }
         try {
             setupRealtimeSync();
             const syncStatus = document.getElementById('syncStatus');
             if (syncStatus) syncStatus.style.display = 'none';
         } catch (e) {
-            window.firebaseLastError = e.message;
+            window.firebaseLastError = formatFirebaseError('REALTIME', e);
             updateSyncStatus('error', 'Błąd realtime sync', '❌');
         }
     })();
@@ -334,7 +339,7 @@ async function loadDataFromFirestore() {
             return true;
         }
     } catch (error) {
-        window.firebaseLastError = `READ: ${error.code} - ${error.message}`;
+        window.firebaseLastError = formatFirebaseError('READ', error);
         if (error.code === 'permission-denied' && typeof showNotification === 'function') {
             showNotification('🔒 Brak uprawnień odczytu Firestore!', 'error');
         }
@@ -374,7 +379,7 @@ async function syncNow() {
             updateSyncStatus('connected', 'Zsynchronizowano', '✅');
             return true;
         } catch (error) {
-            window.firebaseLastError = window.firebaseLastError || `SYNC: ${error.code || 'unknown'} - ${error.message}`;
+            window.firebaseLastError = window.firebaseLastError || formatFirebaseError('SYNC', error);
             updateSyncStatus('error', 'Błąd synchronizacji', '❌');
             throw error;
         }
@@ -422,7 +427,7 @@ async function forcePull() {
             if (typeof showNotification === 'function') showNotification('⚠️ Nie znaleziono danych w chmurze', 'warning');
         }
     } catch (error) {
-        window.firebaseLastError = `READ: ${error.code || 'unknown'} - ${error.message}`;
+        window.firebaseLastError = formatFirebaseError('READ', error);
         updateSyncStatus('error', 'Błąd pobierania', '❌');
         if (typeof showNotification === 'function') showNotification('❌ Błąd pobierania: ' + error.message, 'error');
         throw error;
@@ -446,7 +451,7 @@ async function forcePush() {
         updateSyncStatus('connected', 'Dane wysłane!', '✅');
         if (typeof showNotification === 'function') showNotification('✅ Dane wysłane do chmury!', 'success');
     } catch (error) {
-        window.firebaseLastError = `WRITE: ${error.code || 'unknown'} - ${error.message}`;
+        window.firebaseLastError = formatFirebaseError('WRITE', error);
         updateSyncStatus('error', 'Błąd wysyłania', '❌');
         if (typeof showNotification === 'function') showNotification('❌ Błąd wysyłania: ' + error.message, 'error');
         throw error;
@@ -493,7 +498,7 @@ async function saveDataToFirestore() {
         window.firebasePayloadSizeWarningShown = false;
         localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
     } catch (error) {
-        window.firebaseLastError = `WRITE: ${error.code} - ${error.message}`;
+        window.firebaseLastError = formatFirebaseError('WRITE', error);
         if (error.code === 'resource-exhausted') {
             updateSyncStatus('error', 'Dane są zbyt duże do synchronizacji', '❌');
             if (!window.firebasePayloadSizeWarningShown && typeof showNotification === 'function') {
@@ -526,6 +531,7 @@ function setupRealtimeSync() {
             updateSyncStatus('syncing', 'Oczekiwanie na połączenie', '📴');
             return;
         }
+        window.firebaseLastError = null;
         if (docSnap.exists()) {
             const cloudData = docSnap.data();
             if (cloudData.deleted === true || cloudData.data === null) {
@@ -561,11 +567,10 @@ function setupRealtimeSync() {
             }
         }
     }, (error) => {
-        window.firebaseLastError = `REALTIME: ${error.code} - ${error.message}`;
+        window.firebaseLastError = formatFirebaseError('REALTIME', error);
         window.firebaseRealtimeSyncActive = false;
         updateSyncStatus('error', 'Synchronizacja w tle przerwana', '⚠️');
     });
-    window.firebaseRealtimeSyncActive = true;
 }
 
 let _saveTimer = null;
