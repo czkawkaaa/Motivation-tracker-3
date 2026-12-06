@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "generate-config": "node scripts/generate-config.js"
+    "generate-config": "node scripts/generate-config.js",
+    "test:firebase": "node scripts/test-firebase-sync-recovery.js && node scripts/test-firebase-save-queue.js && node scripts/test-firestore-size-limit.js"
   },
   "dependencies": {
     "dotenv": "^16.0.0"

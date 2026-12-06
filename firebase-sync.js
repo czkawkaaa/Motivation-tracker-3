@@ -492,6 +492,7 @@ async function saveDataToFirestore() {
             data: AppData,
             lastModified: AppData.lastModified,
             email: currentUser.email,
+            deleted: false,
             updatedAt: serverTimestamp()
         }, { merge: true });
         window.firebaseLastError = null;

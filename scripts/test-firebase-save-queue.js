@@ -12,6 +12,7 @@ const context = vm.createContext({
   window: {},
   setTimeout,
   clearTimeout,
+  isBrowserOffline: () => false,
   updateSyncStatus() {}
 });
 vm.runInContext(`

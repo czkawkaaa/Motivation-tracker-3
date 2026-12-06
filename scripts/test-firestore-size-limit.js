@@ -21,6 +21,8 @@ const context = vm.createContext({
   serverTimestamp: () => 'server-time',
   setDoc: async (...args) => writes.push(args),
   isMeaningfulData: () => true,
+  isBrowserOffline: () => false,
+  formatFirebaseError: (operation, error) => `${operation}: ${error?.code || 'unknown'} - ${error?.message || 'Nieznany błąd'}`,
   localStorage: {
     setItem: (key, value) => storage.set(key, value)
   },
@@ -43,6 +45,7 @@ assert.ok(storage.has('kawaiiQuestData'), 'local data should remain saved after 
 appData.tasks = ['small task'];
 await context.save();
 assert.equal(writes.length, 1, 'a valid payload should still sync after reducing its size');
+assert.equal(writes[0][1].deleted, false, 'successful sync should clear a previous cloud deletion flag');
 assert.equal(context.window.firebasePayloadSizeWarningShown, false, 'successful sync should reset the warning guard');
 
 console.log('Firestore document size limit tests passed');
