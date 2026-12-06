@@ -290,7 +290,6 @@ function onUserLogout() {
 async function loadDataFromFirestore() {
     if (!currentUser) return;
     const justDeleted = sessionStorage.getItem('deletionReload');
-    if (justDeleted) return false;
     const alreadyNotifiedDeletion = sessionStorage.getItem('cloudDeletionPending');
     try {
         const docRef = doc(db, 'users', currentUser.uid);
@@ -305,6 +304,7 @@ async function loadDataFromFirestore() {
                 } catch (e) {}
                 return false;
             }
+            if (justDeleted) sessionStorage.removeItem('deletionReload');
             if (alreadyNotifiedDeletion) sessionStorage.removeItem('cloudDeletionPending');
             const localData = localStorage.getItem('kawaiiQuestData');
             const localLastModified = localData ? JSON.parse(localData).lastModified || 0 : 0;
@@ -323,6 +323,7 @@ async function loadDataFromFirestore() {
             }
             return true;
         } else {
+            if (justDeleted) return false;
             await saveDataToFirestore();
             return true;
         }

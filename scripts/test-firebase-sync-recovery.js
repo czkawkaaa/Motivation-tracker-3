@@ -17,15 +17,44 @@ const loadDataFunction = extractFunction('loadDataFromFirestore', 'async functio
 const syncNowFunction = extractFunction('syncNow', 'async function forcePull');
 const onUserLoginFunction = extractFunction('onUserLogin', 'function onUserLogout');
 
-const readContext = vm.createContext({
+const staleDeletionContext = vm.createContext({
   currentUser: { uid: 'user-1' },
   window: { firebaseLastReadAttempt: 'previous-read' },
-  sessionStorage: { getItem: key => key === 'deletionReload' ? 'true' : null },
+  sessionStorage: {
+    deletionReload: 'true',
+    getItem(key) { return this[key] ?? null; },
+    removeItem(key) { delete this[key]; }
+  },
+  doc: () => 'user-document',
+  db: {},
+  getDoc: async () => ({ exists: () => true, data: () => ({ data: {}, lastModified: 1 }) }),
+  localStorage: { getItem: () => null },
+  Date,
+  setTimeout
+});
+vm.runInContext(`${loadDataFunction}\nwindow.test = loadDataFromFirestore;`, staleDeletionContext);
+assert.equal(await staleDeletionContext.window.test(), true, 'a valid cloud document should clear a stale deletion guard');
+assert.equal(staleDeletionContext.sessionStorage.deletionReload, undefined, 'a stale deletion guard should be removed after confirming cloud data');
+assert.notEqual(staleDeletionContext.window.firebaseLastReadAttempt, 'previous-read', 'the cloud read attempt should be recorded');
+
+let missingDocumentWrites = 0;
+const missingCloudContext = vm.createContext({
+  currentUser: { uid: 'user-1' },
+  window: {},
+  sessionStorage: {
+    deletionReload: 'true',
+    getItem(key) { return this[key] ?? null; },
+    removeItem(key) { delete this[key]; }
+  },
+  doc: () => 'user-document',
+  db: {},
+  getDoc: async () => ({ exists: () => false }),
+  saveDataToFirestore: async () => { missingDocumentWrites += 1; },
   Date
 });
-vm.runInContext(`${loadDataFunction}\nwindow.test = loadDataFromFirestore;`, readContext);
-assert.equal(await readContext.window.test(), false, 'a pending deletion should skip cloud loading');
-assert.equal(readContext.window.firebaseLastReadAttempt, 'previous-read', 'a skipped load must not be reported as a cloud read');
+vm.runInContext(`${loadDataFunction}\nwindow.test = loadDataFromFirestore;`, missingCloudContext);
+assert.equal(await missingCloudContext.window.test(), false, 'a missing cloud document should remain protected after deletion');
+assert.equal(missingDocumentWrites, 0, 'a stale deletion guard must not republish local data when cloud data is missing');
 
 let writes = 0;
 const syncStatuses = [];
