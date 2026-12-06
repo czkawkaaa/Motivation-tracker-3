@@ -245,6 +245,7 @@ function onUserLogin(user) {
             updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
             const loaded = await loadDataFromFirestore();
             if (!loaded) {
+                setupRealtimeSync();
                 updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
                 return;
             }
@@ -288,12 +289,12 @@ function onUserLogout() {
 
 async function loadDataFromFirestore() {
     if (!currentUser) return;
-    window.firebaseLastReadAttempt = new Date().toISOString();
     const justDeleted = sessionStorage.getItem('deletionReload');
     if (justDeleted) return false;
     const alreadyNotifiedDeletion = sessionStorage.getItem('cloudDeletionPending');
     try {
         const docRef = doc(db, 'users', currentUser.uid);
+        window.firebaseLastReadAttempt = new Date().toISOString();
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const cloudData = docSnap.data();
@@ -347,7 +348,9 @@ async function syncNow() {
     try {
         const loaded = await loadDataFromFirestore();
         if (loaded === false) {
-            throw new Error(window.firebaseLastError || 'Nie udało się odczytać danych z chmury');
+            window.firebaseLastError = null;
+            updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
+            return;
         }
         await saveDataToFirestore();
         updateSyncStatus('connected', 'Zsynchronizowano', '✅');
@@ -479,9 +482,11 @@ function setupRealtimeSync() {
                 const alreadyNotifiedDeletion = sessionStorage.getItem('cloudDeletionPending');
                 if (alreadyReloaded || alreadyNotifiedDeletion) {
                     if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+                    window.firebaseRealtimeSyncActive = false;
                     return;
                 }
                 if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+                window.firebaseRealtimeSyncActive = false;
                 try {
                     const prev = localStorage.getItem('kawaiiQuestData');
                     if (prev) localStorage.setItem('kawaiiQuestData_cloudDeletionBackup', prev);
