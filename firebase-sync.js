@@ -571,6 +571,7 @@ function setupRealtimeSync() {
         window.firebaseRealtimeSyncActive = false;
         updateSyncStatus('error', 'Synchronizacja w tle przerwana', '⚠️');
     });
+    window.firebaseRealtimeSyncActive = true;
 }
 
 let _saveTimer = null;

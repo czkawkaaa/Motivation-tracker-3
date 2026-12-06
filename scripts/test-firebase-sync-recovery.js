@@ -16,6 +16,7 @@ function extractFunction(name, nextName) {
 const loadDataFunction = extractFunction('loadDataFromFirestore', 'async function syncNow');
 const syncNowFunction = extractFunction('syncNow', 'async function forcePull');
 const onUserLoginFunction = extractFunction('onUserLogin', 'function onUserLogout');
+const realtimeSyncFunction = extractFunction('setupRealtimeSync', 'let _saveTimer');
 
 const staleDeletionContext = vm.createContext({
   currentUser: { uid: 'user-1' },
@@ -116,5 +117,26 @@ failedReadContext.onUserLogin({ uid: 'user-2', displayName: 'Test User' });
 await new Promise(resolve => setTimeout(resolve, 0));
 assert.equal(failedReadRealtimeStarts, 1, 'realtime sync should still be attempted after an initial read failure');
 assert.match(failedReadContext.window.firebaseLastError, /^SYNC: permission-denied -/, 'read failures should keep a detailed sync error');
+
+let realtimeErrorHandler;
+const realtimeContext = vm.createContext({
+  currentUser: { uid: 'user-3' },
+  unsubscribeSnapshot: null,
+  window: { firebaseRealtimeSyncActive: false },
+  doc: () => 'user-document',
+  db: {},
+  onSnapshot: (ref, onNext, onError) => {
+    realtimeErrorHandler = onError;
+    return () => {};
+  },
+  updateSyncStatus() {},
+  formatFirebaseError: (operation, error) => `${operation}: ${error?.code || 'unknown'} - ${error?.message || 'Nieznany błąd'}`
+});
+vm.runInContext(`${realtimeSyncFunction}\nwindow.test = setupRealtimeSync;`, realtimeContext);
+realtimeContext.window.test();
+assert.equal(realtimeContext.window.firebaseRealtimeSyncActive, true, 'a registered realtime listener should be reported as active before its first snapshot');
+realtimeErrorHandler(Object.assign(new Error('Unavailable'), { code: 'unavailable' }));
+assert.equal(realtimeContext.window.firebaseRealtimeSyncActive, false, 'a realtime listener error should mark sync inactive');
+assert.match(realtimeContext.window.firebaseLastError, /^REALTIME: unavailable -/, 'realtime listener failures should keep a detailed error');
 
 console.log('firebase sync recovery regression tests passed');
