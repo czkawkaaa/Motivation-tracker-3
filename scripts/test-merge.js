@@ -74,6 +74,30 @@ assert.equal(Object.keys(resetMerged.badges).length, 0, 'unlocked badges from an
 assert.equal(resetMerged.streak, 0, 'the old streak must not return after reset');
 assert.equal(resetMerged.longestStreak, 0, 'the old longest streak must not return after reset');
 
+const explicitReset = {
+    dataResetAt: 500,
+    lastModified: 150,
+    challengeHistory: [],
+    badges: {},
+    weeklyTasks: { enabled: false, monday: [] },
+    weeklyWorkouts: { enabled: false, monday: [] },
+    settings: { workouts: [], customWorkouts: [] }
+};
+const staleDeviceData = {
+    dataResetAt: 0,
+    lastModified: 900,
+    challengeHistory: [{ id: 'old-challenge' }],
+    badges: { 'first-steps': { unlocked: true } },
+    weeklyTasks: { enabled: true, monday: ['old task'] },
+    weeklyWorkouts: { enabled: true, monday: [{ videoId: 'old-video' }] },
+    settings: { workouts: [{ videoId: 'old-video' }], customWorkouts: [{ name: 'old workout' }] }
+};
+const resetWinsOverNewerStaleTimestamp = smartMergeData(staleDeviceData, explicitReset, explicitReset.lastModified);
+assert.deepEqual(JSON.parse(JSON.stringify(resetWinsOverNewerStaleTimestamp)), explicitReset, 'an explicit full reset must win over stale device state even if that device has a newer edit timestamp');
+const staleCloudData = { ...staleDeviceData, lastModified: 1000 };
+const resetLocalWins = smartMergeData(explicitReset, staleCloudData, staleCloudData.lastModified);
+assert.deepEqual(JSON.parse(JSON.stringify(resetLocalWins)), explicitReset, 'a local reset must not be undone by stale cloud data');
+
 const sameCycleLocal = {
     lastModified: 100,
     challenge: { startDate: '2026-08-31', completedDays: ['2026-08-31'] },

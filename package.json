@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "generate-config": "node scripts/generate-config.js",
-    "test:firebase": "node scripts/test-firebase-sync-recovery.js && node scripts/test-firebase-save-queue.js && node scripts/test-firestore-size-limit.js",
+    "test:firebase": "node scripts/test-merge.js && node scripts/test-firebase-sync-recovery.js && node scripts/test-firebase-save-queue.js && node scripts/test-firestore-size-limit.js",
     "test:reset": "node scripts/test-reset-all-data.js"
   },
   "dependencies": {

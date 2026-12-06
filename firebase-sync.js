@@ -47,6 +47,12 @@ window.updateSyncStatus = updateSyncStatus;
 function smartMergeData(local, cloud, cloudLastModified = 0) {
     if (!local) return cloud || {};
     if (!cloud) return local;
+    const localResetAt = Number(local.dataResetAt || 0);
+    const cloudResetAt = Number(cloud.dataResetAt || 0);
+    if (localResetAt !== cloudResetAt) {
+        return localResetAt > cloudResetAt ? local : cloud;
+    }
+
     const merged = { ...local };
     const cloudIsNewer = cloudLastModified > (local.lastModified || 0);
     const localCycleStartedAt = Number(local.challenge?.cycleStartedAt || 0);
@@ -318,10 +324,18 @@ async function loadDataFromFirestore() {
             if (justDeleted) sessionStorage.removeItem('deletionReload');
             if (alreadyNotifiedDeletion) sessionStorage.removeItem('cloudDeletionPending');
             const localData = localStorage.getItem('kawaiiQuestData');
-            const localLastModified = localData ? JSON.parse(localData).lastModified || 0 : 0;
+            const parsedLocalData = localData ? JSON.parse(localData) : {};
+            const localLastModified = parsedLocalData.lastModified || 0;
             const cloudLastModified = Number(cloudData.lastModified || 0);
+            const localResetAt = Number(parsedLocalData.dataResetAt || 0);
+            const cloudResetAt = Number(cloudData.data?.dataResetAt || 0);
 
-            if (localLastModified && cloudLastModified && localLastModified > cloudLastModified) {
+            if (cloudResetAt > localResetAt && cloudData.data) {
+                applySnapshotFromSource(cloudData.data, cloudLastModified || Date.now());
+                return true;
+            }
+
+            if (localLastModified && cloudLastModified && localLastModified > cloudLastModified && localResetAt >= cloudResetAt) {
                 await saveDataToFirestore();
                 return true;
             }
@@ -578,6 +592,18 @@ function setupRealtimeSync() {
             if (typeof AppData !== 'undefined') {
                 const cloudLastModified = Number(cloudData.lastModified || 0);
                 const localLastModified = Number(AppData.lastModified || 0);
+                const cloudResetAt = Number(cloudData.data?.dataResetAt || 0);
+                const localResetAt = Number(AppData.dataResetAt || 0);
+                if (cloudResetAt !== localResetAt) {
+                    if (cloudResetAt > localResetAt && cloudData.data) {
+                        applySnapshotFromSource(cloudData.data, cloudLastModified || Date.now());
+                    } else if (localResetAt > cloudResetAt && typeof window.saveDataToFirestore === 'function') {
+                        window.saveDataToFirestore().catch(error => {
+                            console.warn('Nie udało się zsynchronizować lokalnego resetu:', error);
+                        });
+                    }
+                    return;
+                }
                 if (cloudLastModified && cloudLastModified > localLastModified && cloudData.data) {
                     const hasData = isMeaningfulData(cloudData.data);
                     if (hasData) {

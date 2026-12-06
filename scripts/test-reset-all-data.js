@@ -99,6 +99,7 @@ await resetHandler();
 assert.equal(saves, 1, 'reset should save the default state');
 assert.equal(displayUpdates, 1, 'reset should refresh all displays');
 assert.equal(cloudFlushes, 1, 'reset should wait for its cloud write');
+assert.ok(context.AppData.dataResetAt > 0, 'reset should record an authoritative reset generation');
 assert.deepEqual(Object.keys(context.AppData.badges), [], 'reset should remove unlocked badges');
 assert.deepEqual([...context.AppData.weeklyWorkouts.monday], [], 'reset should remove scheduled video workouts');
 assert.deepEqual([...context.AppData.settings.workouts], [], 'reset should remove saved workout videos');

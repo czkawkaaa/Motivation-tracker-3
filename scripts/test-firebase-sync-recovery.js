@@ -57,6 +57,45 @@ vm.runInContext(`${loadDataFunction}\nwindow.test = loadDataFromFirestore;`, mis
 assert.equal(await missingCloudContext.window.test(), false, 'a missing cloud document should remain protected after deletion');
 assert.equal(missingDocumentWrites, 0, 'a stale deletion guard must not republish local data when cloud data is missing');
 
+const cloudResetData = {
+  dataResetAt: 200,
+  lastModified: 10,
+  challengeHistory: [],
+  badges: {},
+  settings: { workouts: [] },
+  weeklyWorkouts: { monday: [] }
+};
+let staleLocalPushes = 0;
+let appliedCloudReset = null;
+const staleLocalData = {
+  dataResetAt: 0,
+  lastModified: 1000,
+  challengeHistory: [{ id: 'old-challenge' }],
+  badges: { old: { unlocked: true } },
+  settings: { workouts: [{ videoId: 'old-video' }] }
+};
+const cloudResetContext = vm.createContext({
+  currentUser: { uid: 'user-1' },
+  window: {},
+  sessionStorage: {
+    getItem() { return null; },
+    removeItem() {}
+  },
+  doc: () => 'user-document',
+  db: {},
+  getDoc: async () => ({ exists: () => true, data: () => ({ data: cloudResetData, lastModified: 10 }) }),
+  localStorage: { getItem: () => JSON.stringify(staleLocalData) },
+  AppData: staleLocalData,
+  applySnapshotFromSource: data => { appliedCloudReset = data; },
+  saveDataToFirestore: async () => { staleLocalPushes += 1; },
+  isMeaningfulData: () => true,
+  Date
+});
+vm.runInContext(`${loadDataFunction}\nwindow.test = loadDataFromFirestore;`, cloudResetContext);
+assert.equal(await cloudResetContext.window.test(), true, 'a cloud reset should load successfully');
+assert.equal(appliedCloudReset, cloudResetData, 'a newer explicit cloud reset must replace stale local state');
+assert.equal(staleLocalPushes, 0, 'a stale device timestamp must not overwrite an explicit cloud reset');
+
 let writes = 0;
 const syncStatuses = [];
 const syncContext = vm.createContext({
@@ -138,5 +177,38 @@ assert.equal(realtimeContext.window.firebaseRealtimeSyncActive, true, 'a registe
 realtimeErrorHandler(Object.assign(new Error('Unavailable'), { code: 'unavailable' }));
 assert.equal(realtimeContext.window.firebaseRealtimeSyncActive, false, 'a realtime listener error should mark sync inactive');
 assert.match(realtimeContext.window.firebaseLastError, /^REALTIME: unavailable -/, 'realtime listener failures should keep a detailed error');
+
+let realtimeResetSnapshot;
+let realtimeResetApplied = null;
+let realtimeStalePushes = 0;
+const realtimeStaleLocal = {
+  dataResetAt: 0,
+  lastModified: 1000,
+  settings: { workouts: [{ videoId: 'old-video' }] }
+};
+const realtimeResetData = { dataResetAt: 300, lastModified: 30, settings: { workouts: [] } };
+const realtimeResetContext = vm.createContext({
+  currentUser: { uid: 'user-4' },
+  unsubscribeSnapshot: null,
+  window: { firebaseRealtimeSyncActive: false, saveDataToFirestore: async () => { realtimeStalePushes += 1; } },
+  AppData: realtimeStaleLocal,
+  doc: () => 'user-document',
+  db: {},
+  onSnapshot: (_ref, onNext) => {
+    realtimeResetSnapshot = onNext;
+    return () => {};
+  },
+  isBrowserOffline: () => false,
+  sessionStorage: { getItem: () => null, removeItem() {} },
+  isMeaningfulData: () => true,
+  applySnapshotFromSource: data => { realtimeResetApplied = data; },
+  updateSyncStatus() {},
+  formatFirebaseError: (operation, error) => `${operation}: ${error?.code || 'unknown'} - ${error?.message || 'Nieznany błąd'}`
+});
+vm.runInContext(`${realtimeSyncFunction}\nwindow.test = setupRealtimeSync;`, realtimeResetContext);
+realtimeResetContext.window.test();
+realtimeResetSnapshot({ exists: () => true, data: () => ({ data: realtimeResetData, lastModified: 30 }) });
+assert.equal(realtimeResetApplied, realtimeResetData, 'realtime must apply a newer reset over stale local workouts');
+assert.equal(realtimeStalePushes, 0, 'realtime must not upload stale local state over a newer reset');
 
 console.log('firebase sync recovery regression tests passed');

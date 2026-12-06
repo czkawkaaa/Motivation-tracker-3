@@ -4249,8 +4249,10 @@ function initSettings() {
                     let resetSavedLocally = false;
                     try {
                         const resetData = JSON.parse(JSON.stringify(DEFAULT_APP_DATA));
-                        resetData.challenge.cycleStartedAt = Date.now();
-                        resetData.lastModified = Date.now();
+                        const resetAt = Math.max(Date.now(), Number(AppData.dataResetAt || 0) + 1);
+                        resetData.dataResetAt = resetAt;
+                        resetData.challenge.cycleStartedAt = resetAt;
+                        resetData.lastModified = resetAt;
 
                         Object.keys(AppData).forEach(key => delete AppData[key]);
                         Object.assign(AppData, resetData);
