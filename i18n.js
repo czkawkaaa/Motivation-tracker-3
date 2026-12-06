@@ -130,6 +130,11 @@
             '🎉 Piątek': '🎉 Friday',
             '🌈 Sobota': '🌈 Saturday',
             '✨ Niedziela': '✨ Sunday',
+            '📊 Raport postępów': '📊 Progress report',
+            '🗃️ Kopia zapasowa danych': '🗃️ Data backup',
+            '📥 Pobierz kopię zapasową (JSON)': '📥 Download backup (JSON)',
+            '📤 Przywróć kopię zapasową (JSON)': '📤 Restore backup (JSON)',
+            'Plik JSON zawiera wszystkie dane i ustawienia. Możesz go przenieść na inne urządzenie. Przywrócenie zastąpi bieżące dane.': 'The JSON file contains all data and settings. You can move it to another device. Restoring it will replace current data.',
             '📊 Eksport danych': '📊 Data export',
             '📥 Pobierz pełny raport ze statystykami': '📥 Download full statistics report',
             '📜 Zasady wyzwania - Edycja': '📜 Challenge rules - Edit',
@@ -148,6 +153,7 @@
             'Dodaj własne ćwiczenie (bez YouTube):': 'Add custom exercise (no YouTube):',
             'Dobra robota, odpocznij! 💖': 'Great job, rest up! 💖',
             'Dziś jest Twój dzień odpoczynku': 'Today is your rest day',
+            'Zdjęcia są zmniejszane i kompresowane, aby oszczędzać pamięć. Limit pliku: 20 MB; animowane GIF-y: 600 KB.': 'Photos are resized and compressed to save storage. File limit: 20 MB; animated GIFs: 600 KB.',
 
             // STANDARD STRINGS
             'Główna': 'Home',
@@ -512,6 +518,11 @@
             '🎉 Piątek': '🎉 Venerdì',
             '🌈 Sobota': '🌈 Sabato',
             '✨ Niedziela': '✨ Domenica',
+            '📊 Raport postępów': '📊 Report dei progressi',
+            '🗃️ Kopia zapasowa danych': '🗃️ Backup dei dati',
+            '📥 Pobierz kopię zapasową (JSON)': '📥 Scarica backup (JSON)',
+            '📤 Przywróć kopię zapasową (JSON)': '📤 Ripristina backup (JSON)',
+            'Plik JSON zawiera wszystkie dane i ustawienia. Możesz go przenieść na inne urządzenie. Przywrócenie zastąpi bieżące dane.': 'Il file JSON contiene tutti i dati e le impostazioni. Puoi trasferirlo su un altro dispositivo. Il ripristino sostituirà i dati attuali.',
             '📊 Eksport danych': '📊 Esportazione dati',
             '📥 Pobierz pełny raport ze statystykami': '📥 Scarica report completo con statistiche',
             '📜 Zasady wyzwania - Edycja': '📜 Regole della sfida - Modifica',
@@ -530,6 +541,7 @@
             'Dodaj własne ćwiczenie (bez YouTube):': 'Aggiungi esercizio personalizzato (senza YouTube):',
             'Dobra robota, odpocznij! 💖': 'Ottimo lavoro, riposati! 💖',
             'Dziś jest Twój dzień odpoczynku': 'Oggi è il tuo giorno di riposo',
+            'Zdjęcia są zmniejszane i kompresowane, aby oszczędzać pamięć. Limit pliku: 20 MB; animowane GIF-y: 600 KB.': 'Le foto vengono ridimensionate e compresse per risparmiare spazio. Limite file: 20 MB; GIF animate: 600 KB.',
 
             // STANDARD STRINGS
             'Główna': 'Home',
@@ -1007,7 +1019,13 @@
                 'bold-ballerinas': { pl: 'Bold Ballerinas 🩰', en: 'Bold Ballerinas 🩰', it: 'Ballerine audaci 🩰' },
                 'foggy-fairytale': { pl: 'Foggy Fairytale 🦢', en: 'Foggy Fairytale 🦢', it: 'Fiaba nella nebbia 🦢' },
                 'neon-doll': { pl: 'Neon Doll 💖', en: 'Neon Doll 💖', it: 'Bambola neon 💖' },
-                'autumn-muse': { pl: 'Autumn Muse 🍂', en: 'Autumn Muse 🍂', it: 'Ispirazione autunnale 🍂' }
+                'autumn-muse': { pl: 'Autumn Muse 🍂', en: 'Autumn Muse 🍂', it: 'Ispirazione autunnale 🍂' },
+                'powder-blue': { pl: 'Pudrowy Błękit 🩵', en: 'Powder Blue 🩵', it: 'Azzurro Cipria 🩵' },
+                'strawberry-matcha': { pl: 'Truskawka i Matcha 🍓🍵', en: 'Strawberry Matcha 🍓🍵', it: 'Fragola e Matcha 🍓🍵' },
+                'butter-lavender': { pl: 'Masło i Lawenda 🧈💜', en: 'Butter & Lavender 🧈💜', it: 'Burro e Lavanda 🧈💜' },
+                'mocha-rose': { pl: 'Mokka i Róża ☕🌹', en: 'Mocha Rose ☕🌹', it: 'Moka e Rosa ☕🌹' },
+                'cherry-cola': { pl: 'Wiśniowa Cola 🍒🥤', en: 'Cherry Cola 🍒🥤', it: 'Cola alla Ciliegia 🍒🥤' },
+                'lavender-haze': { pl: 'Lawendowa Mgła 💜🌫️', en: 'Lavender Haze 💜🌫️', it: 'Nebbia di Lavanda 💜🌫️' }
             };
             Array.from(themeSelect.options).forEach(option => {
                 option.textContent = pick(optionMap[option.value], language) || option.textContent;

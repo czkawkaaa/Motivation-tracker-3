@@ -2,23 +2,25 @@
 // Obsługuje PWA, cache, i widgety
 
 const CACHE_NAME = 'kawaii-quest-v12';
+const APP_BASE_URL = new URL('./', self.location.href);
+const APP_BASE_PATH = APP_BASE_URL.pathname;
 const urlsToCache = [
-  '/Motivation-tracker-3/',
-  '/Motivation-tracker-3/index.html',
-  '/Motivation-tracker-3/styles.css',
-  '/Motivation-tracker-3/app.js',
-  '/Motivation-tracker-3/i18n.js',
-  '/Motivation-tracker-3/script.js',
-  '/Motivation-tracker-3/firebase-config.js',
-  '/Motivation-tracker-3/firebase-sync.js',
-  '/Motivation-tracker-3/manifest.json',
-  '/Motivation-tracker-3/widget-data.json',
-  '/Motivation-tracker-3/widget-progress.json',
-  '/Motivation-tracker-3/widget-tasks.json',
-  '/Motivation-tracker-3/icon.svg',
-  '/Motivation-tracker-3/icon-192.png',
-  '/Motivation-tracker-3/icon-512.png'
-];
+  '',
+  'index.html',
+  'styles.css',
+  'app.js',
+  'i18n.js',
+  'script.js',
+  'firebase-config.js',
+  'firebase-sync.js',
+  'manifest.json',
+  'widget-data.json',
+  'widget-progress.json',
+  'widget-tasks.json',
+  'icon.svg',
+  'icon-192.png',
+  'icon-512.png'
+].map(path => new URL(path, APP_BASE_URL).toString());
 
 // Instalacja Service Worker
 self.addEventListener('install', (event) => {
@@ -44,7 +46,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName !== CACHE_NAME && cacheName.startsWith('kawaii-quest-')) {
             console.log('🗑️ Deleting old cache:', cacheName);
             return caches.delete(cacheName);
           }
@@ -59,7 +61,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const requestUrl = new URL(event.request.url);
   const isSameOrigin = requestUrl.origin === self.location.origin;
-  const isAppAsset = isSameOrigin && requestUrl.pathname.startsWith('/Motivation-tracker-3/');
+  const isAppAsset = isSameOrigin && requestUrl.pathname.startsWith(APP_BASE_PATH);
   const isDocument = event.request.mode === 'navigate' || event.request.destination === 'document';
   const isCriticalAsset = isAppAsset && /\.(html|js|css|json)$/i.test(requestUrl.pathname);
 
@@ -146,7 +148,7 @@ self.addEventListener('message', (event) => {
     if (event.ports && event.ports[0]) {
       caches.open(CACHE_NAME).then(async (cache) => {
         try {
-          const resp = await cache.match('/Motivation-tracker-3/widget-data.json');
+          const resp = await cache.match(new URL('widget-data.json', APP_BASE_URL).toString());
           if (resp) {
             const json = await resp.json();
             event.ports[0].postMessage(json);
@@ -192,7 +194,7 @@ async function updateWidgetContent(widgetData) {
       headers: { 'Content-Type': 'application/json' }
     });
 
-    await cache.put('/Motivation-tracker-3/widget-data.json', widgetDataResponse);
+    await cache.put(new URL('widget-data.json', APP_BASE_URL).toString(), widgetDataResponse);
 
     console.log('✅ Widget data updated in cache:', widgetData);
     if (self.widgets && typeof self.widgets.updateByTag === 'function') {

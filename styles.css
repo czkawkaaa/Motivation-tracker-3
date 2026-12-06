@@ -4105,6 +4105,382 @@ footer p {
     }
 }
 
+/* Cohesive two-tone palette finish */
+:is(.theme-pink) {
+    --accent-strong: #b83e70;
+    --secondary-color: #814a9b;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-ocean) {
+    --accent-strong: #087ba5;
+    --secondary-color: #4358a8;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-mint) {
+    --accent-strong: #28734e;
+    --secondary-color: #1d7068;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-lavender) {
+    --accent-strong: #7048a5;
+    --secondary-color: #a64e83;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-strawberry) {
+    --accent-strong: #b93668;
+    --secondary-color: #804b86;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-yellow) {
+    --accent-strong: #8c6500;
+    --secondary-color: #9c571b;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-orange) {
+    --accent-strong: #ad5200;
+    --secondary-color: #804078;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-red) {
+    --accent-strong: #b52e35;
+    --secondary-color: #763d78;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-blue) {
+    --accent-strong: #2867a8;
+    --secondary-color: #4b50a0;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-purple) {
+    --accent-strong: #773983;
+    --secondary-color: #b34074;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-black) {
+    --accent-strong: #5b49b0;
+    --secondary-color: #873b6b;
+    --card-bg: #252334;
+    --hover-bg: #343044;
+    --progress-bg: #403a55;
+    --text-primary: #f5f1ff;
+    --text-secondary: #c1b9d1;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-transformers) {
+    --accent-strong: #174c8d;
+    --secondary-color: #bd3038;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-aurora) {
+    --accent-strong: #6250b5;
+    --secondary-color: #964169;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-peach-pop) {
+    --accent-strong: #ad514e;
+    --secondary-color: #965f1f;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-forest-glow) {
+    --accent-strong: #397653;
+    --secondary-color: #865b2a;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-cotton-candy) {
+    --accent-strong: #935e9b;
+    --secondary-color: #925070;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-macaron) {
+    --accent-strong: #996149;
+    --secondary-color: #5f7652;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-rose-garden) {
+    --accent-strong: #9c526e;
+    --secondary-color: #5e7949;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-bloom) {
+    --accent-strong: #805789;
+    --secondary-color: #88601b;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-bluebell) {
+    --accent-strong: #52699e;
+    --secondary-color: #805873;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-cherry-cream) {
+    --accent-strong: #a84759;
+    --secondary-color: #8a6130;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-misty-greens) {
+    --accent-strong: #08765c;
+    --secondary-color: #8a6128;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-subdued-succulent) {
+    --accent-strong: #1d6287;
+    --secondary-color: #34785f;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-turkish-delight) {
+    --accent-strong: #365c5d;
+    --secondary-color: #825b22;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-bold-ballerinas) {
+    --accent-strong: #625f9c;
+    --secondary-color: #a94f49;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-foggy-fairytale) {
+    --accent-strong: #365463;
+    --secondary-color: #765986;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-neon-doll) {
+    --accent-strong: #8b1e79;
+    --secondary-color: #c53650;
+    --primary-color: var(--accent-strong);
+}
+
+:is(.theme-autumn-muse) {
+    --accent-strong: #80516e;
+    --secondary-color: #bd4d31;
+    --primary-color: var(--accent-strong);
+}
+
+body[class*="theme-"] {
+    --shadow: 0 12px 30px color-mix(in srgb, var(--accent-strong) 14%, transparent);
+    --shadow-hover: 0 18px 38px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+    background:
+        radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--secondary-color) 13%, transparent), transparent 38%),
+        linear-gradient(145deg, var(--bg-gradient-start), var(--bg-gradient-end));
+    background-attachment: fixed;
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .app-header {
+    background:
+        linear-gradient(110deg, color-mix(in srgb, white 10%, transparent), transparent 42%),
+        linear-gradient(115deg, var(--accent-strong), var(--secondary-color));
+    box-shadow: 0 14px 34px color-mix(in srgb, var(--accent-strong) 24%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .btn-primary {
+    background: linear-gradient(115deg, var(--accent-strong), var(--secondary-color));
+    color: #fff;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-strong) 24%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .card,
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .hero-card,
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .settings-section {
+    background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--card-bg) 94%, var(--primary-color)),
+        var(--card-bg) 72%
+    );
+    border: 1px solid color-mix(in srgb, var(--primary-color) 15%, transparent);
+    box-shadow: var(--shadow);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .card,
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .hero-card {
+    background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--card-bg) 94%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 97%, var(--secondary-color))
+    );
+    border: 1px solid color-mix(in srgb, var(--primary-color) 16%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .btn-secondary {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--card-bg) 84%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 88%, var(--secondary-color))
+    );
+    color: var(--text-primary);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .task-item,
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .day-task-item {
+    background: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--card-bg) 84%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 90%, var(--secondary-color))
+    );
+    border: 1px solid color-mix(in srgb, var(--primary-color) 14%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .setting-item input[type="text"],
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .setting-item input[type="number"],
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .setting-item select,
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .study-input-group input[type="number"],
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) .edit-task-item input[type="text"] {
+    background: color-mix(in srgb, var(--card-bg) 94%, var(--primary-color));
+    color: var(--text-primary);
+    border-color: color-mix(in srgb, var(--primary-color) 24%, transparent);
+}
+
+:is(
+    .theme-pink, .theme-ocean, .theme-mint, .theme-lavender, .theme-strawberry,
+    .theme-yellow, .theme-orange, .theme-red, .theme-blue, .theme-purple, .theme-black,
+    .theme-transformers, .theme-aurora, .theme-peach-pop, .theme-forest-glow,
+    .theme-cotton-candy, .theme-macaron, .theme-rose-garden, .theme-bloom, .theme-bluebell,
+    .theme-cherry-cream, .theme-misty-greens, .theme-subdued-succulent, .theme-turkish-delight,
+    .theme-bold-ballerinas, .theme-foggy-fairytale, .theme-neon-doll, .theme-autumn-muse
+) :is(.steps-input-group input, .reflection-editor) {
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+body[class^="theme-"] :is(.btn-upload, .btn-add-day-task, .btn-add-workout, .btn-export) {
+    background: linear-gradient(115deg, var(--accent-strong), var(--secondary-color));
+    color: #fff;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+}
+
+body[class^="theme-"] :is(.btn-upload, .btn-add-day-task, .btn-add-workout, .btn-export):hover {
+    filter: brightness(1.08);
+    box-shadow: 0 12px 22px color-mix(in srgb, var(--accent-strong) 28%, transparent);
+}
+
 /* Landscape mode for mobile */
 @media (max-height: 600px) and (orientation: landscape) {
     .app-header {
@@ -4395,4 +4771,143 @@ footer p {
 
 .rules-modal-content::-webkit-scrollbar-thumb:hover {
     background: var(--text-secondary);
+}
+
+/* New seasonal palettes */
+.theme-powder-blue {
+    --primary-color: #536f9c;
+    --secondary-color: #a64f70;
+    --accent-strong: #536f9c;
+    --bg-gradient-start: #f5f8ff;
+    --bg-gradient-end: #f8edf2;
+    --card-bg: #fffdfd;
+    --hover-bg: #eaf0fa;
+    --text-primary: #29364b;
+    --text-secondary: #657187;
+    --progress-bg: #e1e9f5;
+    --calendar-completed-bg: #d3deef;
+    --calendar-completed-text: #3e567d;
+    --calendar-completed-check: #a64f70;
+}
+
+.theme-strawberry-matcha {
+    --primary-color: #426947;
+    --secondary-color: #a2455e;
+    --accent-strong: #426947;
+    --bg-gradient-start: #f5f8ef;
+    --bg-gradient-end: #f8eceb;
+    --card-bg: #fffdf8;
+    --hover-bg: #eaf0e2;
+    --text-primary: #344239;
+    --text-secondary: #667366;
+    --progress-bg: #e1e9d8;
+    --calendar-completed-bg: #efd4d7;
+    --calendar-completed-text: #754454;
+    --calendar-completed-check: #a2455e;
+}
+
+.theme-butter-lavender {
+    --primary-color: #655187;
+    --secondary-color: #896820;
+    --accent-strong: #655187;
+    --bg-gradient-start: #fffbee;
+    --bg-gradient-end: #f2eefb;
+    --card-bg: #fffefa;
+    --hover-bg: #f4efd9;
+    --text-primary: #453e52;
+    --text-secondary: #746d7e;
+    --progress-bg: #eee7cb;
+    --calendar-completed-bg: #e5dcf4;
+    --calendar-completed-text: #5f4b7f;
+    --calendar-completed-check: #896820;
+}
+
+.theme-mocha-rose {
+    --primary-color: #75504e;
+    --secondary-color: #a34f68;
+    --accent-strong: #75504e;
+    --bg-gradient-start: #faf4ed;
+    --bg-gradient-end: #f7eaf0;
+    --card-bg: #fffdfa;
+    --hover-bg: #f1e4dc;
+    --text-primary: #453633;
+    --text-secondary: #766763;
+    --progress-bg: #eadbd2;
+    --calendar-completed-bg: #efd9df;
+    --calendar-completed-text: #754754;
+    --calendar-completed-check: #a34f68;
+}
+
+.theme-cherry-cola {
+    --primary-color: #7f233f;
+    --secondary-color: #51314e;
+    --accent-strong: #7f233f;
+    --bg-gradient-start: #fff5f5;
+    --bg-gradient-end: #f2edf5;
+    --card-bg: #fffdfd;
+    --hover-bg: #f5e5e9;
+    --text-primary: #402b35;
+    --text-secondary: #76636e;
+    --progress-bg: #ecd9df;
+    --calendar-completed-bg: #f0d2d8;
+    --calendar-completed-text: #772c44;
+    --calendar-completed-check: #51314e;
+}
+
+.theme-lavender-haze {
+    --primary-color: #684e9a;
+    --secondary-color: #456b88;
+    --accent-strong: #684e9a;
+    --bg-gradient-start: #f8f5ff;
+    --bg-gradient-end: #edf4fa;
+    --card-bg: #fffefe;
+    --hover-bg: #eee9f8;
+    --text-primary: #39344c;
+    --text-secondary: #6f6b7f;
+    --progress-bg: #e4def3;
+    --calendar-completed-bg: #dce8f1;
+    --calendar-completed-text: #4a637c;
+    --calendar-completed-check: #684e9a;
+}
+
+body[class^="theme-"] .app-header {
+    background:
+        linear-gradient(110deg, color-mix(in srgb, white 10%, transparent), transparent 42%),
+        linear-gradient(115deg, var(--accent-strong), var(--secondary-color));
+}
+
+body[class^="theme-"] .btn-primary {
+    background: linear-gradient(115deg, var(--accent-strong), var(--secondary-color));
+    color: #fff;
+}
+
+body[class^="theme-"] :is(.card, .hero-card) {
+    background: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--card-bg) 94%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 97%, var(--secondary-color))
+    );
+    border-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
+}
+
+body[class^="theme-"] .settings-section {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--card-bg) 94%, var(--primary-color)), var(--card-bg) 72%);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 15%, transparent);
+}
+
+body[class^="theme-"] .btn-secondary {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--card-bg) 84%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 88%, var(--secondary-color))
+    );
+    color: var(--text-primary);
+}
+
+body[class^="theme-"] :is(.task-item, .day-task-item) {
+    background: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--card-bg) 84%, var(--primary-color)),
+        color-mix(in srgb, var(--card-bg) 90%, var(--secondary-color))
+    );
 }

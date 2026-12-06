@@ -78,6 +78,15 @@ const sameCycleLocal = {
     lastModified: 100,
     challenge: { startDate: '2026-08-31', completedDays: ['2026-08-31'] },
     steps: { '2026-08-31': 5000 },
+    runLog: {
+        '2026-08-30': { distance: 2 },
+        '2026-08-31': { distance: 3 }
+    },
+    workoutFocus: {
+        '2026-08-30': ['arms'],
+        '2026-08-31': ['legs']
+    },
+    activityTimes: [7, 20],
     badges: { 'first-steps': { unlocked: true } },
     gallery: ['local photo'],
     streak: 1
@@ -86,6 +95,15 @@ const sameCycleCloud = {
     lastModified: 200,
     challenge: { startDate: '2026-08-31', completedDays: [] },
     steps: { '2026-09-01': 6000 },
+    runLog: {
+        '2026-08-31': { distance: 4 },
+        '2026-09-01': { distance: 5 }
+    },
+    workoutFocus: {
+        '2026-08-31': ['back'],
+        '2026-09-01': ['core']
+    },
+    activityTimes: [7, 12],
     badges: {},
     gallery: ['cloud photo'],
     streak: 2
@@ -96,9 +114,33 @@ assert.equal(JSON.stringify(sameCycleMerged.steps), JSON.stringify({
     '2026-08-31': 5000,
     '2026-09-01': 6000
 }), 'same challenge must continue merging daily stats');
+assert.deepEqual(JSON.parse(JSON.stringify(sameCycleMerged.runLog)), {
+    '2026-08-30': { distance: 2 },
+    '2026-08-31': { distance: 4 },
+    '2026-09-01': { distance: 5 }
+}, 'same challenge must merge cardio records from both devices and prefer the newer overlap');
+assert.deepEqual(JSON.parse(JSON.stringify(sameCycleMerged.workoutFocus)), {
+    '2026-08-30': ['arms'],
+    '2026-08-31': ['back'],
+    '2026-09-01': ['core']
+}, 'same challenge must merge workout focus records from both devices');
+assert.deepEqual([...sameCycleMerged.activityTimes], [7, 12, 20], 'same challenge must merge activity time history');
 assert.equal(Object.keys(sameCycleMerged.badges).length, 0, 'same-cycle badge state should still follow the newer snapshot');
 assert.equal(sameCycleMerged.streak, 2, 'same-cycle streak should still use the larger value');
 assert.deepEqual([...sameCycleMerged.gallery].sort(), ['cloud photo', 'local photo'], 'same-cycle photos should still merge');
+
+const sharedPrefixPhotoA = `data:image/webp;base64,${'A'.repeat(50)}first`;
+const sharedPrefixPhotoB = `data:image/webp;base64,${'A'.repeat(50)}second`;
+const sharedPrefixMerged = smartMergeData(
+    { ...sameCycleLocal, gallery: [sharedPrefixPhotoA] },
+    { ...sameCycleCloud, gallery: [sharedPrefixPhotoB, sharedPrefixPhotoA] },
+    200
+);
+assert.deepEqual(
+    [...sharedPrefixMerged.gallery].sort(),
+    [sharedPrefixPhotoA, sharedPrefixPhotoB].sort(),
+    'distinct photos with the same data URL prefix should not be deduplicated'
+);
 
 const newCycleCloud = {
     lastModified: 300,

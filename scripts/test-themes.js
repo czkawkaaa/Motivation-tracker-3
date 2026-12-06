@@ -5,6 +5,8 @@ const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const i18n = fs.readFileSync(new URL('../i18n.js', import.meta.url), 'utf8');
+const themeClassSource = app.match(/const themeClasses = \[([\s\S]*?)\];/)?.[1] || '';
+const themeNames = [...themeClassSource.matchAll(/'theme-([^']+)'/g)].map(match => match[1]);
 
 const themes = {
   'misty-greens': ['#D1EDE1', '#7BC5AE', '#028C6A', '#003E19'],
@@ -26,7 +28,43 @@ for (const [name, colors] of Object.entries(themes)) {
   }
 }
 
+const colorLuminance = hex => {
+  const channels = hex.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16) / 255);
+  const linear = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+for (const name of themeNames) {
+  const rule = [...css.matchAll(new RegExp(`(?::is\\(\\.theme-${name}\\)|\\.theme-${name}) \\{([^}]+)\\}`, 'g'))]
+    .map(match => match[1])
+    .find(block => block.includes('--accent-strong'));
+  assert.ok(rule, `${name} should define its coordinated accent pair`);
+  const strong = rule.match(/--accent-strong:\s*(#[\da-f]{6})/i)?.[1];
+  const secondary = rule.match(/--secondary-color:\s*(#[\da-f]{6})/i)?.[1];
+  assert.ok(strong && secondary, `${name} should define two coordinated accent colors`);
+  for (const color of [strong, secondary]) {
+    assert.ok(1.05 / (colorLuminance(color) + 0.05) >= 4.5, `${name} accent ${color} should contrast with white button text`);
+  }
+  assert.ok(rule.includes('--primary-color:'), `${name} should define a primary theme color`);
+}
+
+for (const selector of [
+  ') .app-header {',
+  ') .btn-primary {',
+  ') .settings-section {',
+  ') .btn-secondary {'
+]) {
+  assert.ok(css.includes(selector), `${selector} should use the active two-tone palette`);
+}
+assert.ok(css.includes('linear-gradient(115deg, var(--accent-strong), var(--secondary-color))'), 'headers and primary buttons should blend the two theme accents');
+assert.ok(css.includes('var(--card-bg) 97%, var(--secondary-color)'), 'cards should use a subtle tint from the secondary theme color');
+
 for (const [name, english, italian] of [
+  ['powder-blue', 'Powder Blue 🩵', 'Azzurro Cipria 🩵'],
+  ['strawberry-matcha', 'Strawberry Matcha 🍓🍵', 'Fragola e Matcha 🍓🍵'],
+  ['butter-lavender', 'Butter & Lavender 🧈💜', 'Burro e Lavanda 🧈💜'],
+  ['mocha-rose', 'Mocha Rose ☕🌹', 'Moka e Rosa ☕🌹'],
+  ['cherry-cola', 'Cherry Cola 🍒🥤', 'Cola alla Ciliegia 🍒🥤'],
+  ['lavender-haze', 'Lavender Haze 💜🌫️', 'Nebbia di Lavanda 💜🌫️'],
   ['misty-greens', 'Misty Greens 🍃', 'Verdi velati 🍃'],
   ['subdued-succulent', 'Subdued Succulent 🪴', 'Succulente dai toni tenui 🪴'],
   ['turkish-delight', 'Turkish Delight ☕', 'Delizia turca ☕'],
@@ -35,6 +73,8 @@ for (const [name, english, italian] of [
   ['neon-doll', 'Neon Doll 💖', 'Bambola neon 💖'],
   ['autumn-muse', 'Autumn Muse 🍂', 'Ispirazione autunnale 🍂']
 ]) {
+  assert.match(html, new RegExp(`<option value="${name}">`), `${name} should be available in settings`);
+  assert.ok(themeNames.includes(name), `${name} should be included in the theme switcher`);
   assert.ok(i18n.includes(`'${name}': { pl:`), `${name} should have a localized theme label`);
   assert.ok(i18n.includes(`en: '${english}'`), `${name} should have an English theme label`);
   assert.ok(i18n.includes(`it: '${italian}'`), `${name} should have an Italian theme label`);

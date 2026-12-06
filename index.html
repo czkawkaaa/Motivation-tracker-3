@@ -680,6 +680,7 @@
                 <div class="upload-area">
                     <input type="file" id="photoInput" accept="image/*" multiple style="display: none;">
                     <button class="btn-upload" id="uploadBtn">📸 Wybierz zdjęcie</button>
+                    <small>Zdjęcia są zmniejszane i kompresowane, aby oszczędzać pamięć. Limit pliku: 20 MB; animowane GIF-y: 600 KB.</small>
                 </div>
                 <div class="gallery-grid" id="galleryGrid">
                     </div>
@@ -1053,6 +1054,12 @@
                             <option value="foggy-fairytale">Foggy Fairytale 🦢</option>
                             <option value="neon-doll">Neon Doll 💖</option>
                             <option value="autumn-muse">Autumn Muse 🍂</option>
+                            <option value="powder-blue">Powder Blue 🩵</option>
+                            <option value="strawberry-matcha">Strawberry Matcha 🍓🍵</option>
+                            <option value="butter-lavender">Butter &amp; Lavender 🧈💜</option>
+                            <option value="mocha-rose">Mocha Rose ☕🌹</option>
+                            <option value="cherry-cola">Cherry Cola 🍒🥤</option>
+                            <option value="lavender-haze">Lavender Haze 💜🌫️</option>
                         </select>
                     </div>
                     <div class="setting-item">
@@ -1149,8 +1156,6 @@
                 </section>
 
                 <section class="settings-section">
-
-                <section class="settings-section">
                     <h2>🔊 Dźwięki i efekty</h2>
                     <div class="setting-item">
                         <label>
@@ -1237,10 +1242,20 @@
                 </section>
 
                 <section class="settings-section">
-                    <h2>📊 Eksport danych</h2>
+                    <h2>📊 Raport postępów</h2>
                     <div class="setting-item">
                         <button class="btn-export" id="exportDataBtn">📥 Pobierz pełny raport ze statystykami</button>
                         <small>Pobierz kompletny raport z wszystkimi statystykami, odznakami, treningami i osiągnięciami. Plik HTML otworzy się automatycznie - naciśnij <strong>Ctrl+P</strong> (lub <strong>Cmd+P</strong> na Mac) i wybierz <strong>"Zapisz jako PDF"</strong> aby zapisać swoje osiągnięcia!</small>
+                    </div>
+                </section>
+
+                <section class="settings-section">
+                    <h2>🗃️ Kopia zapasowa danych</h2>
+                    <div class="setting-item">
+                        <button class="btn-export" id="exportBackupBtn">📥 Pobierz kopię zapasową (JSON)</button>
+                        <button class="btn-secondary" id="importBackupBtn">📤 Przywróć kopię zapasową (JSON)</button>
+                        <input id="importBackupFile" type="file" accept=".json,application/json" hidden>
+                        <small>Plik JSON zawiera wszystkie dane i ustawienia. Możesz go przenieść na inne urządzenie. Przywrócenie zastąpi bieżące dane.</small>
                     </div>
                 </section>
 
@@ -1391,11 +1406,11 @@
                     <div style="display: flex; flex-direction: column; gap: 1rem;">
                         <button class="btn-secondary" id="resetChallengeDaysBtn">🔄 Resetuj dni wyzwania</button>
                         <button class="btn-danger" id="resetAllBtn">🗑️ Resetuj cały postęp</button>
-                        <button class="btn-danger" id="deleteAccountBtn" style="background: #b71c1c;">❌ Usuń konto i wszystkie dane</button>
+                        <button class="btn-danger" id="deleteAccountBtn" style="background: #b71c1c;">❌ Usuń dane aplikacji</button>
                     </div>
                     <small style="display: block; margin-top: 1rem; color: var(--text-secondary);">Reset dni rozpoczyna nowe wyzwanie dzisiaj, zachowując Twoje zadania i ustawienia.</small>
                     <small style="display: block; margin-top: 1rem; color: var(--text-secondary);">
-                        <strong>Uwaga:</strong> Usunięcie konta spowoduje trwałe usunięcie wszystkich danych z urządzenia i chmury. Ta operacja jest nieodwracalna!
+                        <strong>Uwaga:</strong> Usunięcie danych aplikacji trwale usuwa je z urządzenia i chmury. Nie usuwa konta Google. Ta operacja jest nieodwracalna!
                     </small>
                 </section>
             </div>

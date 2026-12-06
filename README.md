@@ -32,7 +32,9 @@ Kawaii Quest to konfigurowalny tracker wyzwań i codziennych nawyków. Nie narzu
 
 Postępy są zapisywane lokalnie w przeglądarce. Aplikacja udostępnia również logowanie przez Google i synchronizację przez Firebase, aby korzystać z danych na różnych urządzeniach. Synchronizacja wymaga działającej konfiguracji Firebase i reguł Firestore; dane lokalne pozostają oddzielne od konta przeglądarki.
 
-W ustawieniach dostępny jest **raport HTML do wydruku/PDF**. To raport postępów, a nie pełna kopia zapasowa danych do zaimportowania.
+Zdjęcia w galerii są zmniejszane i kompresowane przed zapisem. Jeśli całość danych przekroczy bezpieczny limit pojedynczego dokumentu Firestore, synchronizacja zostanie wstrzymana z komunikatem; dane lokalne pozostaną dostępne.
+
+W ustawieniach dostępne są dwa osobne pliki: **raport HTML do wydruku/PDF** oraz **pełna kopia zapasowa JSON**. Kopię JSON można przywrócić na tym samym lub innym urządzeniu; przywracanie zastępuje aktualne dane. Po zalogowaniu przez Google przywrócone dane są synchronizowane z Firebase, jeśli synchronizacja jest poprawnie skonfigurowana.
 
 ## Uruchomienie i wdrożenie
 

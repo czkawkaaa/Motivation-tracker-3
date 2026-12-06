@@ -7,6 +7,7 @@ import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gs
 let currentUser = null;
 let unsubscribeSnapshot = null;
 let authStateInitialized = false;
+const FIRESTORE_DATA_MAX_BYTES = 900 * 1024;
 
 window.firebaseCurrentUser = null;
 window.firebaseRealtimeSyncActive = false;
@@ -62,7 +63,11 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
         });
     }
     if (sameChallenge) {
-        ['steps', 'studyHours', 'mood', 'completedTasks', 'reflections'].forEach(k => mergeMaps(k));
+        ['steps', 'studyHours', 'mood', 'completedTasks', 'reflections', 'runLog', 'workoutFocus'].forEach(k => mergeMaps(k));
+        merged.activityTimes = Array.from(new Set([
+            ...(Array.isArray(local.activityTimes) ? local.activityTimes : []),
+            ...(Array.isArray(cloud.activityTimes) ? cloud.activityTimes : [])
+        ])).sort((a, b) => a - b);
 
         // completedWorkouts to mapa dat -> tablica id treningów, więc łączymy unią zamiast nadpisywać
         const localMap = local.completedWorkouts || {};
@@ -121,7 +126,7 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
         const allPhotos = [...(local.gallery || []), ...(cloud.gallery || [])];
         const seen = new Set();
         merged.gallery = allPhotos.filter(photo => {
-            const key = typeof photo === 'string' ? photo.substring(0, 50) : JSON.stringify(photo).substring(0, 50);
+            const key = typeof photo === 'string' ? photo : JSON.stringify(photo);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -191,14 +196,14 @@ async function loginWithGoogle() {
     }
 }
 
-async function logout() {
+async function logout({ skipPendingSave = false } = {}) {
     if (!requireFirebaseAccess()) return;
     try {
         if (typeof AppData !== 'undefined' && AppData && typeof AppData.lastModified !== 'undefined') {
             AppData.lastModified = Date.now();
             localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
         }
-        if (typeof window.flushPendingFirestoreSave === 'function') {
+        if (!skipPendingSave && typeof window.flushPendingFirestoreSave === 'function') {
             await window.flushPendingFirestoreSave();
         }
         if (typeof playClickSound === 'function') playClickSound();
@@ -238,11 +243,16 @@ function onUserLogin(user) {
     (async () => {
         try {
             updateSyncStatus('syncing', 'Synchronizacja...', '🔄');
-            await loadDataFromFirestore();
+            const loaded = await loadDataFromFirestore();
+            if (!loaded) {
+                updateSyncStatus('disconnected', 'Synchronizacja wstrzymana', '⚠️');
+                return;
+            }
             updateSyncStatus('connected', 'Połączono', '✅');
         } catch (err) {
             window.firebaseLastError = err.message;
             updateSyncStatus('error', 'Błąd synchronizacji', '❌');
+            return;
         }
         try {
             setupRealtimeSync();
@@ -320,7 +330,7 @@ async function loadDataFromFirestore() {
         if (error.code === 'permission-denied' && typeof showNotification === 'function') {
             showNotification('🔒 Brak uprawnień odczytu Firestore!', 'error');
         }
-        return false;
+        throw error;
     }
 }
 
@@ -414,6 +424,14 @@ async function saveDataToFirestore() {
     const hasData = isMeaningfulData(AppData);
     if (!hasData) return;
     try {
+        const serializedData = JSON.stringify(AppData);
+        const dataSizeBytes = new TextEncoder().encode(serializedData).byteLength;
+        if (dataSizeBytes > FIRESTORE_DATA_MAX_BYTES) {
+            const error = new Error('Dane przekraczają bezpieczny limit synchronizacji Firestore.');
+            error.code = 'resource-exhausted';
+            throw error;
+        }
+
         const docRef = doc(db, 'users', currentUser.uid);
         if (typeof AppData !== 'undefined') AppData.lastModified = Date.now();
         await setDoc(docRef, {
@@ -423,15 +441,27 @@ async function saveDataToFirestore() {
             updatedAt: serverTimestamp()
         }, { merge: true });
         window.firebaseLastError = null;
+        window.firebasePayloadSizeWarningShown = false;
         localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
     } catch (error) {
         window.firebaseLastError = `WRITE: ${error.code} - ${error.message}`;
-        if (typeof AppData !== 'undefined') {
-            AppData.lastModified = Date.now();
-            localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
+        if (error.code === 'resource-exhausted') {
+            updateSyncStatus('error', 'Dane są zbyt duże do synchronizacji', '❌');
+            if (!window.firebasePayloadSizeWarningShown && typeof showNotification === 'function') {
+                showNotification('⚠️ Dane są zbyt duże do synchronizacji z chmurą. Usuń część zdjęć lub pobierz kopię JSON. Dane lokalne pozostają dostępne.', 'warning');
+                window.firebasePayloadSizeWarningShown = true;
+            }
         }
         if (error.code === 'permission-denied' && typeof showNotification === 'function') {
             showNotification('🔒 Brak uprawnień zapisu Firestore!', 'error');
+        }
+        try {
+            if (typeof AppData !== 'undefined') {
+                AppData.lastModified = Date.now();
+                localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
+            }
+        } catch (localError) {
+            console.error('❌ Nie udało się zachować lokalnej kopii po błędzie synchronizacji:', localError);
         }
         throw error;
     }
@@ -480,19 +510,45 @@ function setupRealtimeSync() {
 }
 
 let _saveTimer = null;
-let _savePendingResolve = null;
+let _saveWaiters = [];
+let _saveInFlight = null;
+
+async function performScheduledSave() {
+    while (_saveInFlight) {
+        try {
+            await _saveInFlight;
+        } catch {
+            // A failed save must not prevent a newer queued snapshot from being attempted.
+        }
+    }
+    const waiters = _saveWaiters;
+    _saveWaiters = [];
+    if (waiters.length === 0) return;
+    const savePromise = saveDataToFirestore();
+    _saveInFlight = savePromise;
+    try {
+        await savePromise;
+        waiters.forEach(({ resolve }) => resolve());
+    } catch (error) {
+        updateSyncStatus('error', 'Błąd zapisu do chmury', '❌');
+        waiters.forEach(({ reject }) => reject(error));
+        throw error;
+    } finally {
+        if (_saveInFlight === savePromise) _saveInFlight = null;
+    }
+}
+
 async function flushPendingFirestoreSave() {
     if (_saveTimer) {
         clearTimeout(_saveTimer);
         _saveTimer = null;
+        await performScheduledSave();
+        return;
     }
-    if (typeof saveDataToFirestore === 'function') {
+    if (_saveInFlight) {
+        await _saveInFlight;
+    } else {
         await saveDataToFirestore();
-    }
-    if (_savePendingResolve) {
-        const resolve = _savePendingResolve;
-        _savePendingResolve = null;
-        resolve();
     }
 }
 
@@ -500,20 +556,16 @@ function scheduleSaveToFirestore(delay = 800) {
     if (_saveTimer) {
         clearTimeout(_saveTimer);
         _saveTimer = null;
-        if (_savePendingResolve) _savePendingResolve = null;
     }
-    return new Promise((resolve) => {
-        _savePendingResolve = resolve;
+    return new Promise((resolve, reject) => {
+        _saveWaiters.push({ resolve, reject });
         _saveTimer = setTimeout(async () => {
             _saveTimer = null;
             try {
-                await saveDataToFirestore();
-            } catch (error) {
-                updateSyncStatus('error', 'Błąd zapisu do chmury', '❌');
-                throw error;
+                await performScheduledSave();
+            } catch {
+                // The returned promises carry the failure to their callers.
             }
-            if (typeof resolve === 'function') resolve();
-            _savePendingResolve = null;
         }, delay);
     });
 }
@@ -523,6 +575,7 @@ window.flushPendingFirestoreSave = flushPendingFirestoreSave;
 async function deleteDataFromFirestore() {
     if (!currentUser) return;
     try {
+        await flushPendingFirestoreSave();
         const docRef = doc(db, 'users', currentUser.uid);
         await setDoc(docRef, { data: null, lastModified: Date.now(), email: currentUser.email, deleted: true, updatedAt: serverTimestamp() });
         if (typeof showNotification === 'function') showNotification('🗑️ Dane usunięte z chmury', 'success');

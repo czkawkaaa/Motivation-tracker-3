@@ -47,6 +47,7 @@ const AppData = {
     completedWorkouts: {},
     runLog: {},
     workoutFocus: {},
+    activityTimes: [],
     gallery: [],
     badges: {},
     weeklyWorkouts: {
@@ -85,6 +86,8 @@ const AppData = {
         ]
     }
 };
+
+const DEFAULT_APP_DATA = JSON.parse(JSON.stringify(AppData));
 
 const ALL_BADGE_IDS = [
     'first-steps', 'first-mood', 'first-photo',
@@ -277,7 +280,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Zarejestruj Service Workera dla PWA / instalacji na telefonie
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/Motivation-tracker-3/sw.js', { scope: '/Motivation-tracker-3/' })
+        const appBaseUrl = new URL('.', document.baseURI);
+        navigator.serviceWorker.register(new URL('sw.js', appBaseUrl), { scope: appBaseUrl.pathname })
             .then((reg) => {
                 console.log('✅ Service Worker zarejestrowany', reg);
 
@@ -294,9 +298,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     installingWorker.addEventListener('statechange', () => {
                         if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                            console.log('🔄 Nowa wersja aplikacji została zainstalowana. Odświeżam widok...');
-                            installingWorker.postMessage({ type: 'SKIP_WAITING' });
-                            window.location.reload();
+                            console.log('🔄 Nowa wersja aplikacji została zainstalowana.');
                         }
                     });
                 });
@@ -407,13 +409,19 @@ function normalizeChallengeState() {
 }
 
 function loadData() {
-    const saved = localStorage.getItem('kawaiiQuestData');
+    let saved = null;
+    try {
+        saved = localStorage.getItem('kawaiiQuestData');
+    } catch (e) {
+        console.error('❌ Nie udało się odczytać danych z localStorage:', e);
+    }
     // If main data was cleared (e.g., by older sync logic or service worker), try to restore backup
     if (!saved) {
         try {
             const backup = localStorage.getItem('kawaiiQuestData_backup') || localStorage.getItem('kawaiiQuestData_cloudDeletionBackup');
             if (backup) {
                 console.warn('⚠️ Główne dane zostały wyczyszczone — przywracam lokalny backup.');
+                saved = backup;
                 localStorage.setItem('kawaiiQuestData', backup);
             }
         } catch (e) {
@@ -429,6 +437,41 @@ function loadData() {
             
             if (hasData) {
                 Object.assign(AppData, data);
+                const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
+                AppData.challenge = {
+                    ...DEFAULT_APP_DATA.challenge,
+                    ...(isRecord(data.challenge) ? data.challenge : {})
+                };
+                AppData.settings = {
+                    ...DEFAULT_APP_DATA.settings,
+                    ...(isRecord(data.settings) ? data.settings : {})
+                };
+                ['rules', 'restDays', 'themesUsed', 'workouts', 'customWorkouts'].forEach(key => {
+                    if (!Array.isArray(AppData.settings[key])) {
+                        AppData.settings[key] = key === 'themesUsed'
+                            ? [AppData.settings.theme]
+                            : [...(DEFAULT_APP_DATA.settings[key] || [])];
+                    }
+                });
+                ['weeklyTasks', 'weeklyWorkouts'].forEach(key => {
+                    AppData[key] = {
+                        ...DEFAULT_APP_DATA[key],
+                        ...(isRecord(data[key]) ? data[key] : {})
+                    };
+                    ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].forEach(day => {
+                        if (!Array.isArray(AppData[key][day])) AppData[key][day] = [];
+                    });
+                });
+                ['challengeHistory', 'rewards', 'tasks', 'gallery', 'activityTimes'].forEach(key => {
+                    if (!Array.isArray(AppData[key])) {
+                        AppData[key] = [...DEFAULT_APP_DATA[key]];
+                    }
+                });
+                ['steps', 'mood', 'studyHours', 'reflections', 'completedTasks', 'completedWorkouts', 'runLog', 'workoutFocus', 'badges'].forEach(key => {
+                    if (!isRecord(AppData[key])) {
+                        AppData[key] = { ...DEFAULT_APP_DATA[key] };
+                    }
+                });
                 // Normalize any date keys from older formats (with time or different formats)
                 // Normalize completedDays array
                 if (Array.isArray(AppData.challenge?.completedDays)) {
@@ -559,6 +602,9 @@ function loadData() {
     checkBadges();
 }
 
+let localStorageSaveErrorShown = false;
+let preserveLocalBackupDuringImport = false;
+
 function saveData() {
     normalizeChallengeState();
 
@@ -577,19 +623,29 @@ function saveData() {
     try {
         // Zrób kopię zapasową poprzednich lokalnych danych na wypadek, gdyby
         // przyszłe operacje chciały je usunąć (np. sync z chmurą).
-        try {
-            const prev = localStorage.getItem('kawaiiQuestData');
-            if (prev) {
-                // Nadpisuj jedynie jedną kopię backupu (możemy rozszerzyć do wersjonowania)
-                localStorage.setItem('kawaiiQuestData_backup', prev);
+        if (!preserveLocalBackupDuringImport) {
+            try {
+                const prev = localStorage.getItem('kawaiiQuestData');
+                if (prev) {
+                    // Nadpisuj jedynie jedną kopię backupu (możemy rozszerzyć do wersjonowania)
+                    localStorage.setItem('kawaiiQuestData_backup', prev);
+                }
+            } catch (e) {
+                console.warn('⚠️ Nie udało się utworzyć backupu lokalnego przed zapisem:', e);
             }
-        } catch (e) {
-            console.warn('⚠️ Nie udało się utworzyć backupu lokalnego przed zapisem:', e);
         }
 
         localStorage.setItem('kawaiiQuestData', JSON.stringify(AppData));
+        localStorageSaveErrorShown = false;
     } catch (e) {
         console.error('❌ Błąd zapisu do localStorage:', e);
+        if (!localStorageSaveErrorShown) {
+            const message = e?.name === 'QuotaExceededError'
+                ? '❌ Pamięć przeglądarki jest pełna. Zwolnij miejsce, aby zapisywać zmiany.'
+                : '❌ Nie udało się zapisać danych na tym urządzeniu.';
+            showNotification(message, 'error');
+            localStorageSaveErrorShown = true;
+        }
     }
     
     // Synchronizuj z Firebase (jeśli dostępne) - nie blokuj jeśli błąd
@@ -1321,7 +1377,13 @@ function setTheme(themeName) {
         'theme-bold-ballerinas',
         'theme-foggy-fairytale',
         'theme-neon-doll',
-        'theme-autumn-muse'
+        'theme-autumn-muse',
+        'theme-powder-blue',
+        'theme-strawberry-matcha',
+        'theme-butter-lavender',
+        'theme-mocha-rose',
+        'theme-cherry-cola',
+        'theme-lavender-haze'
     ];
     
     themeClasses.forEach(cls => body.classList.remove(cls));
@@ -1344,10 +1406,16 @@ function initDashboard() {
     const stepsSuccess = document.getElementById('stepsSuccess');
     
     saveStepsBtn.addEventListener('click', () => {
-        playSuccessSound(); // Dźwięk sukcesu
-        const steps = parseInt(stepsInput.value) || 0;
+        const rawSteps = stepsInput.value.trim();
+        const steps = rawSteps === '' ? 0 : Number(rawSteps);
         const dateKey = normalizeDateKey(getActiveDate()); // Normalize
         if (!dateKey) return;
+        if (!Number.isSafeInteger(steps) || steps < 0 || steps > 100000) {
+            stepsInput.value = String(AppData.steps[dateKey] ?? '');
+            showNotification('⚠️ Kroki muszą być liczbą całkowitą od 0 do 100000.', 'warning');
+            return;
+        }
+        playSuccessSound(); // Dźwięk sukcesu
         AppData.steps[dateKey] = steps;
         saveData();
         
@@ -1399,10 +1467,16 @@ function initDashboard() {
     }
     
     saveStudyBtn.addEventListener('click', () => {
-        playSuccessSound(); // Dźwięk sukcesu
-        const hours = parseFloat(studyHoursInput.value) || 0;
+        const rawHours = studyHoursInput.value.trim();
+        const hours = rawHours === '' ? 0 : Number(rawHours);
         const dateKey = normalizeDateKey(getActiveDate()); // Normalize
         if (!dateKey) return;
+        if (!Number.isFinite(hours) || hours < 0) {
+            studyHoursInput.value = String(AppData.studyHours[dateKey] ?? '');
+            showNotification('⚠️ Godziny nauki muszą być poprawną, nieujemną liczbą.', 'warning');
+            return;
+        }
+        playSuccessSound(); // Dźwięk sukcesu
         AppData.studyHours[dateKey] = hours;
         saveData();
         
@@ -3113,6 +3187,98 @@ function updateWorkoutsStats() {
 // ======================
 // GALLERY
 // ======================
+function readBlobAsDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Nie udało się odczytać zdjęcia.'));
+        reader.readAsDataURL(blob);
+    });
+}
+
+function decodeGalleryImage(file) {
+    if (typeof createImageBitmap === 'function') {
+        return createImageBitmap(file);
+    }
+
+    return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(image);
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('Nie można otworzyć tego formatu zdjęcia w tej przeglądarce.'));
+        };
+        image.src = objectUrl;
+    });
+}
+
+function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+        try {
+            canvas.toBlob(blob => {
+                if (blob) resolve(blob);
+                else reject(new Error('Nie udało się przygotować zdjęcia.'));
+            }, type, quality);
+        } catch (error) {
+            reject(error);
+        }
+    });
+}
+
+async function prepareGalleryPhoto(file) {
+    const maxInputBytes = 20 * 1024 * 1024;
+    const maxStoredBytes = 600 * 1024;
+    if (!file.type.startsWith('image/')) {
+        throw new Error('Wybierz plik graficzny.');
+    }
+    if (file.size > maxInputBytes) {
+        throw new Error('Zdjęcie jest większe niż 20 MB.');
+    }
+    if (file.type === 'image/gif') {
+        if (file.size > maxStoredBytes) {
+            throw new Error('Animowany GIF może mieć maksymalnie 600 KB.');
+        }
+        return readBlobAsDataUrl(file);
+    }
+
+    const image = await decodeGalleryImage(file);
+    try {
+        const width = image.width || image.naturalWidth;
+        const height = image.height || image.naturalHeight;
+        if (!width || !height) throw new Error('Zdjęcie ma nieprawidłowe wymiary.');
+        const scale = Math.min(1, 1600 / Math.max(width, height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Przeglądarka nie może przygotować zdjęcia.');
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        let output = await canvasToBlob(canvas, 'image/webp', 0.82);
+        if (output.type !== 'image/webp') {
+            if (file.type === 'image/png') {
+                output = await canvasToBlob(canvas, 'image/png');
+            } else if (file.type === 'image/jpeg') {
+                output = await canvasToBlob(canvas, 'image/jpeg', 0.82);
+            } else if (file.size <= maxStoredBytes) {
+                return readBlobAsDataUrl(file);
+            } else {
+                throw new Error('Ta przeglądarka nie może skompresować tego formatu.');
+            }
+        }
+        if (output.size > maxStoredBytes) {
+            throw new Error('Po przygotowaniu zdjęcie nadal przekracza limit 600 KB.');
+        }
+        return await readBlobAsDataUrl(output);
+    } finally {
+        if (typeof image.close === 'function') image.close();
+    }
+}
+
 function initGallery() {
     const uploadBtn = document.getElementById('uploadBtn');
     const photoInput = document.getElementById('photoInput');
@@ -3122,17 +3288,30 @@ function initGallery() {
         photoInput.click();
     });
     
-    photoInput.addEventListener('change', (e) => {
-        const files = Array.from(e.target.files);
-        files.forEach(file => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                AppData.gallery.push(e.target.result);
-                saveData();
-                renderGallery();
-            };
-            reader.readAsDataURL(file);
-        });
+    photoInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        photoInput.value = '';
+        let added = 0;
+        const failures = [];
+
+        for (const file of files) {
+            try {
+                AppData.gallery.push(await prepareGalleryPhoto(file));
+                added += 1;
+            } catch (error) {
+                console.warn(`Nie udało się dodać zdjęcia "${file.name}":`, error);
+                failures.push(error.message);
+            }
+        }
+
+        if (added > 0) {
+            saveData();
+            renderGallery();
+            showNotification(`✅ Dodano zdjęć: ${added}`, 'success');
+        }
+        if (failures.length > 0) {
+            showNotification(`⚠️ Nie dodano ${failures.length} zdjęć. ${failures[0]}`, 'warning');
+        }
     });
     
     renderGallery();
@@ -3426,7 +3605,7 @@ function checkBadges() {
     for (let i = 0; i < 7; i++) {
         const checkDate = new Date(today);
         checkDate.setDate(checkDate.getDate() - i);
-        const dateStr = checkDate.toISOString().split('T')[0];
+        const dateStr = getLocalDateKey(checkDate);
         const workoutsOnDay = AppData.completedWorkouts[dateStr];
         if (workoutsOnDay && (Array.isArray(workoutsOnDay) ? workoutsOnDay.length > 0 : workoutsOnDay > 0)) {
             consecutiveWorkouts++;
@@ -3500,8 +3679,8 @@ function checkBadges() {
         sundayDate.setDate(saturdayDate.getDate() + 1);
     }
     
-    const saturdayStr = saturdayDate.toISOString().split('T')[0];
-    const sundayStr = sundayDate.toISOString().split('T')[0];
+    const saturdayStr = getLocalDateKey(saturdayDate);
+    const sundayStr = getLocalDateKey(sundayDate);
     
     const saturdayWorkouts = AppData.completedWorkouts[saturdayStr];
     const sundayWorkouts = AppData.completedWorkouts[sundayStr];
@@ -3531,7 +3710,7 @@ function checkBadges() {
     for (let i = 0; i < 14; i++) {
         const checkDate = new Date(todayForConsistency);
         checkDate.setDate(checkDate.getDate() - i);
-        const dateStr = checkDate.toISOString().split('T')[0];
+        const dateStr = getLocalDateKey(checkDate);
         
         // Sprawdź czy są jakieś dane tego dnia
         const hasSteps = AppData.steps[dateStr] && AppData.steps[dateStr] > 0;
@@ -3673,6 +3852,15 @@ function markBadgesAsViewed() {
 // ======================
 function initSettings() {
     const languageSelect = document.getElementById('languageSelect');
+    const readNumericSetting = (input, settingName, min, max = Infinity, integer = false) => {
+        const value = Number(input.value);
+        if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+            input.value = String(AppData.settings[settingName]);
+            showNotification('⚠️ Wpisz poprawną wartość w dozwolonym zakresie.', 'warning');
+            return null;
+        }
+        return value;
+    };
 
     if (languageSelect) {
         if (AppData.settings.language === undefined) {
@@ -3745,10 +3933,16 @@ function initSettings() {
     const challengeLength = document.getElementById('challengeLength');
     challengeLength.value = AppData.settings.challengeLength;
     challengeLength.addEventListener('change', (e) => {
-        AppData.settings.challengeLength = parseInt(e.target.value);
-        AppData.challenge.totalDays = parseInt(e.target.value);
-        saveData();
-        updateAllDisplays();
+        const value = readNumericSetting(e.target, 'challengeLength', 1, 365, true);
+        if (value === null) return;
+        AppData.settings.challengeLength = value;
+        AppData.challenge.totalDays = value;
+        if (AppData.challenge.startDate) {
+            syncChallengeByDates({ force: true });
+        } else {
+            saveData();
+            updateAllDisplays();
+        }
     });
     
     // Steps toggle
@@ -3773,7 +3967,9 @@ function initSettings() {
     const stepsGoal = document.getElementById('stepsGoal');
     stepsGoal.value = AppData.settings.stepsGoal;
     stepsGoal.addEventListener('change', (e) => {
-        AppData.settings.stepsGoal = parseInt(e.target.value);
+        const value = readNumericSetting(e.target, 'stepsGoal', 1000, Infinity, true);
+        if (value === null) return;
+        AppData.settings.stepsGoal = value;
         saveData();
         updateStats();
     });
@@ -3800,7 +3996,9 @@ function initSettings() {
     const studyGoal = document.getElementById('studyGoal');
     studyGoal.value = AppData.settings.studyGoal;
     studyGoal.addEventListener('change', (e) => {
-        AppData.settings.studyGoal = parseInt(e.target.value);
+        const value = readNumericSetting(e.target, 'studyGoal', 1);
+        if (value === null) return;
+        AppData.settings.studyGoal = value;
         saveData();
         updateStats();
     });
@@ -3834,7 +4032,9 @@ function initSettings() {
         }
         workoutsGoal.value = AppData.settings.workoutsGoal;
         workoutsGoal.addEventListener('change', (e) => {
-            AppData.settings.workoutsGoal = parseInt(e.target.value);
+            const value = readNumericSetting(e.target, 'workoutsGoal', 1, Infinity, true);
+            if (value === null) return;
+            AppData.settings.workoutsGoal = value;
             saveData();
             updateStats();
         });
@@ -3924,7 +4124,9 @@ function initSettings() {
     
     let volumeTimeout = null;
     volumeSlider.addEventListener('input', (e) => {
-        AppData.settings.volume = parseInt(e.target.value);
+        const value = readNumericSetting(e.target, 'volume', 0, 100, true);
+        if (value === null) return;
+        AppData.settings.volume = value;
         volumeValue.textContent = e.target.value + '%';
         saveData();
         
@@ -4097,44 +4299,52 @@ function initSettings() {
     if (deleteAccountBtn) {
         deleteAccountBtn.addEventListener('click', async () => {
             playClickSound();
-            if (confirm('🚨 UWAGA! Czy na pewno chcesz USUNĄĆ KONTO i wszystkie dane?\n\nTa operacja:\n• Usuwa wszystkie dane z urządzenia\n• Usuwa wszystkie dane z chmury\n• Jest NIEODWRACALNA\n\nNie będzie możliwości odzyskania danych!')) {
+            if (confirm('🚨 UWAGA! Czy na pewno chcesz USUNĄĆ WSZYSTKIE DANE APLIKACJI?\n\nTa operacja:\n• Usuwa wszystkie dane z urządzenia\n• Usuwa wszystkie dane z chmury\n• Nie usuwa Twojego konta Google\n• Jest NIEODWRACALNA\n\nNie będzie możliwości odzyskania danych!')) {
                 if (confirm('⚠️ OSTATNIE OSTRZEŻENIE!\n\nWpisz "USUŃ" w następnym oknie aby potwierdzić.')) {
-                    const confirmation = prompt('Wpisz "USUŃ" aby potwierdzić usunięcie konta:');
+                    const confirmation = prompt('Wpisz "USUŃ" aby potwierdzić usunięcie danych aplikacji:');
                     if (confirmation === 'USUŃ') {
-                        // Usuń dane z Firebase/chmury
-                        if (window.deleteDataFromFirestore) {
+                        // Usuń dane z Firebase/chmury przed usunięciem jedynej lokalnej kopii.
+                        if (window.firebaseCurrentUser && typeof window.deleteDataFromFirestore === 'function') {
                             try {
                                 await window.deleteDataFromFirestore();
                                 console.log('✅ Dane usunięte z chmury');
                             } catch (error) {
                                 console.error('❌ Błąd usuwania z chmury:', error);
+                                showNotification('❌ Nie udało się usunąć danych z chmury. Dane lokalne pozostały bez zmian.', 'error');
+                                return;
                             }
                         }
                         
                         // Wyloguj użytkownika jeśli jest zalogowany
                         if (window.logoutUser) {
                             try {
-                                await window.logoutUser();
+                                await window.logoutUser({ skipPendingSave: true });
                                 console.log('✅ Użytkownik wylogowany');
                             } catch (error) {
                                 console.error('❌ Błąd wylogowania:', error);
                             }
                         }
                         
-                        // Usuń wszystkie dane lokalne
-                        localStorage.clear();
-                        sessionStorage.clear();
+                        // Usuń wyłącznie dane tej aplikacji z pamięci współdzielonej przez domenę.
+                        ['kawaiiQuestData', 'kawaiiQuestData_backup', 'kawaiiQuestData_cloudDeletionBackup', 'kawaiiQuestLastLogin']
+                            .forEach(key => localStorage.removeItem(key));
+                        ['deletionReload', 'cloudDeletionPending'].forEach(key => sessionStorage.removeItem(key));
                         
-                        // Wyczyść cache aplikacji
+                        // Wyczyść wyłącznie cache tej aplikacji.
                         if ('caches' in window) {
-                            caches.keys().then(names => {
-                                names.forEach(name => caches.delete(name));
-                            });
+                            try {
+                                const names = await caches.keys();
+                                await Promise.all(names
+                                    .filter(name => name.startsWith('kawaii-quest-'))
+                                    .map(name => caches.delete(name)));
+                            } catch (error) {
+                                console.warn('Nie udało się wyczyścić cache aplikacji:', error);
+                            }
                         }
                         
                         // Wymuś przeładowanie
-                        alert('✅ Konto zostało usunięte. Aplikacja zostanie odświeżona.');
-                        location.reload(true);
+                        alert('✅ Dane aplikacji zostały usunięte. Konto Google pozostaje aktywne. Aplikacja zostanie odświeżona.');
+                        location.reload();
                     } else {
                         showNotification('❌ Anulowano usuwanie konta', 'error');
                     }
@@ -4152,63 +4362,117 @@ function initSettings() {
         saveData();
         exportDataAsHTML();
     });
+
+    const exportBackupBtn = document.getElementById('exportBackupBtn');
+    if (exportBackupBtn) {
+        exportBackupBtn.addEventListener('click', () => {
+            playClickSound();
+            downloadAppDataBackup();
+        });
+    }
+
+    const importBackupBtn = document.getElementById('importBackupBtn');
+    const importBackupFile = document.getElementById('importBackupFile');
+    if (importBackupBtn && importBackupFile) {
+        importBackupBtn.addEventListener('click', () => {
+            playClickSound();
+            importBackupFile.click();
+        });
+        importBackupFile.addEventListener('change', async () => {
+            const file = importBackupFile.files?.[0];
+            importBackupFile.value = '';
+            if (!file) return;
+
+            try {
+                const backup = validateAppDataBackup(JSON.parse(await file.text()));
+                const exportDate = backup.exportedAt
+                    ? new Date(backup.exportedAt).toLocaleString()
+                    : 'nieznana data';
+                if (!confirm(`Przywrócić kopię zapasową z ${exportDate}?\n\nBieżące dane na tym urządzeniu zostaną zastąpione.`)) return;
+
+                importAppDataBackup(backup);
+                updateAllDisplays();
+
+                if (window.firebaseCurrentUser && typeof window.flushPendingFirestoreSave === 'function') {
+                    try {
+                        await window.flushPendingFirestoreSave();
+                        showNotification('✅ Kopia została przywrócona i zsynchronizowana.', 'success');
+                    } catch (error) {
+                        console.error('❌ Nie udało się zsynchronizować przywróconej kopii:', error);
+                        showNotification('⚠️ Kopia została przywrócona lokalnie, ale synchronizacja z chmurą nie powiodła się.', 'warning');
+                    }
+                } else {
+                    showNotification('✅ Kopia zapasowa została przywrócona.', 'success');
+                }
+            } catch (error) {
+                console.error('❌ Nie udało się przywrócić kopii zapasowej:', error);
+                showNotification(`❌ Nie udało się przywrócić kopii: ${error.message}`, 'error');
+            }
+        });
+    }
     
     // Refresh app button
     const refreshAppBtn = document.getElementById('refreshAppBtn');
     if (refreshAppBtn) {
         refreshAppBtn.addEventListener('click', () => {
             playClickSound();
+            const originalText = refreshAppBtn.textContent;
             refreshAppBtn.disabled = true;
             refreshAppBtn.textContent = '⏳ Sprawdzam aktualizacje...';
             let finished = false;
+            let updateTimeout;
+            let onControllerChange;
 
-            const finishRefresh = () => {
+            const finishRefresh = (message, type = 'success') => {
                 if (finished) return;
                 finished = true;
-                showNotification('✅ Najnowsza wersja została pobrana. Odświeżam stronę...', 'success');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 350);
+                clearTimeout(updateTimeout);
+                if (onControllerChange) {
+                    navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+                }
+                refreshAppBtn.disabled = false;
+                refreshAppBtn.textContent = originalText;
+                showNotification(message, type);
             };
 
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistration('/Motivation-tracker-3/')
+                const appScope = new URL('.', document.baseURI).pathname;
+                navigator.serviceWorker.getRegistration(appScope)
                     .then((registration) => {
                         if (!registration) {
-                            finishRefresh();
+                            finishRefresh('⚠️ Nie znaleziono rejestracji aktualizacji tej aplikacji.', 'warning');
                             return;
                         }
 
-                        const onControllerChange = () => {
-                            navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-                            finishRefresh();
+                        onControllerChange = () => {
+                            finishRefresh('✅ Nowa wersja aplikacji została aktywowana.');
                         };
 
                         navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+                        updateTimeout = setTimeout(() => {
+                            finishRefresh('⚠️ Aktualizacja trwa zbyt długo. Sprawdź połączenie i spróbuj ponownie.', 'warning');
+                        }, 15000);
 
                         registration.update()
                             .then(() => {
                                 if (registration.waiting) {
                                     registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-                                } else if (!registration.installing) {
-                                    setTimeout(() => {
-                                        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-                                        finishRefresh();
-                                    }, 500);
+                                    return;
                                 }
+                                if (registration.installing) return;
+                                finishRefresh('✅ Aplikacja jest już aktualna.');
                             })
                             .catch((error) => {
                                 console.warn('Błąd podczas aktualizacji Service Workera:', error);
-                                navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-                                finishRefresh();
+                                finishRefresh('❌ Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.', 'error');
                             });
                     })
                     .catch((error) => {
                         console.warn('Nie udało się pobrać rejestracji Service Workera:', error);
-                        finishRefresh();
+                        finishRefresh('❌ Nie udało się sprawdzić aktualizacji.', 'error');
                     });
             } else {
-                finishRefresh();
+                finishRefresh('⚠️ Ta przeglądarka nie obsługuje aktualizacji PWA.', 'warning');
             }
         });
     }
@@ -4638,6 +4902,128 @@ function createConfetti() {
 // ======================
 // DATA EXPORT
 // ======================
+const APP_BACKUP_FORMAT = 'kawaii-quest-backup';
+const APP_BACKUP_VERSION = 1;
+
+function isBackupRecord(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function containsUnsafeBackupKey(value) {
+    if (Array.isArray(value)) return value.some(containsUnsafeBackupKey);
+    if (!isBackupRecord(value)) return false;
+    return Object.entries(value).some(([key, child]) =>
+        key === '__proto__' || key === 'constructor' || key === 'prototype' || containsUnsafeBackupKey(child)
+    );
+}
+
+function validateAppDataBackup(backup) {
+    if (!isBackupRecord(backup) ||
+        backup.format !== APP_BACKUP_FORMAT ||
+        backup.version !== APP_BACKUP_VERSION ||
+        !isBackupRecord(backup.data)) {
+        throw new Error('Nieobsługiwany format lub wersja pliku kopii.');
+    }
+
+    const appKeys = Object.keys(DEFAULT_APP_DATA);
+    if (appKeys.some(key => !Object.prototype.hasOwnProperty.call(backup.data, key)) ||
+        Object.keys(backup.data).some(key => !appKeys.includes(key) && key !== 'lastModified')) {
+        throw new Error('Plik nie zawiera pełnych danych tej aplikacji.');
+    }
+    if (containsUnsafeBackupKey(backup.data) || !hasMeaningfulAppData(backup.data)) {
+        throw new Error('Plik kopii zawiera nieprawidłowe dane.');
+    }
+
+    const arrayKeys = ['challengeHistory', 'rewards', 'tasks', 'activityTimes', 'gallery'];
+    const objectKeys = [
+        'challenge', 'settings', 'weeklyTasks', 'weeklyWorkouts', 'steps', 'mood',
+        'studyHours', 'reflections', 'completedTasks', 'completedWorkouts',
+        'runLog', 'workoutFocus', 'badges'
+    ];
+    if (arrayKeys.some(key => !Array.isArray(backup.data[key])) ||
+        objectKeys.some(key => !isBackupRecord(backup.data[key]))) {
+        throw new Error('Plik kopii ma nieprawidłową strukturę danych.');
+    }
+    const scalarKeys = appKeys.filter(key =>
+        backup.data[key] !== null && typeof backup.data[key] !== 'object'
+    );
+    if (scalarKeys.some(key => {
+        const expectedType = typeof DEFAULT_APP_DATA[key];
+        const value = backup.data[key];
+        return typeof value !== expectedType ||
+            (expectedType === 'number' && !Number.isFinite(value));
+    })) {
+        throw new Error('Plik kopii zawiera nieprawidłowe wartości danych.');
+    }
+
+    const settingKeys = Object.keys(DEFAULT_APP_DATA.settings);
+    if (settingKeys.some(key => {
+        if (!Object.prototype.hasOwnProperty.call(backup.data.settings, key)) return true;
+        const expected = DEFAULT_APP_DATA.settings[key];
+        const value = backup.data.settings[key];
+        if (Array.isArray(expected)) return !Array.isArray(value);
+        if (expected !== null && typeof expected !== 'object') {
+            return typeof value !== typeof expected ||
+                (typeof expected === 'number' && !Number.isFinite(value));
+        }
+        return false;
+    })) {
+        throw new Error('Plik kopii zawiera nieprawidłowe ustawienia.');
+    }
+
+    return backup;
+}
+
+function createAppDataBackup() {
+    return {
+        format: APP_BACKUP_FORMAT,
+        version: APP_BACKUP_VERSION,
+        exportedAt: new Date().toISOString(),
+        data: JSON.parse(JSON.stringify(AppData))
+    };
+}
+
+function downloadAppDataBackup() {
+    const blob = new Blob([JSON.stringify(createAppDataBackup(), null, 2)], {
+        type: 'application/json'
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Kawaii-Quest-Kopia-${getLocalDateKey(new Date())}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNotification('📥 Kopia zapasowa została pobrana.', 'success');
+}
+
+function importAppDataBackup(backup) {
+    const validatedBackup = validateAppDataBackup(backup);
+    const importedData = {};
+    Object.keys(DEFAULT_APP_DATA).forEach(key => {
+        importedData[key] = validatedBackup.data[key];
+    });
+    if (Number.isFinite(validatedBackup.data.lastModified)) {
+        importedData.lastModified = validatedBackup.data.lastModified;
+    }
+
+    const serializedData = JSON.stringify(importedData);
+    const previousData = localStorage.getItem('kawaiiQuestData');
+    if (previousData) localStorage.setItem('kawaiiQuestData_backup', previousData);
+    localStorage.setItem('kawaiiQuestData', serializedData);
+
+    preserveLocalBackupDuringImport = true;
+    try {
+        Object.keys(AppData).forEach(key => delete AppData[key]);
+        Object.assign(AppData, JSON.parse(JSON.stringify(DEFAULT_APP_DATA)));
+        loadData();
+        saveData();
+    } finally {
+        preserveLocalBackupDuringImport = false;
+    }
+}
+
 function exportDataAsHTML() {
     const data = AppData;
     const challengeName = getChallengeDisplayName();
@@ -5995,7 +6381,7 @@ function exportDataAsHTML() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Kawaii-Quest-Raport-${new Date().toISOString().split('T')[0]}.html`;
+    a.download = `Kawaii-Quest-Raport-${getLocalDateKey(new Date())}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -6263,11 +6649,17 @@ function saveWorkoutRun() {
     const durationInput = document.getElementById('runDurationInput');
     const activityTypeInput = document.getElementById('runActivityTypeSelect');
     const activityType = activityTypeInput?.value === 'walking' ? 'walking' : 'running';
-    const distance = Number(distanceInput?.value || 0);
-    const duration = Number(durationInput?.value || 0);
+    const rawDistance = distanceInput?.value.trim() || '';
+    const rawDuration = durationInput?.value.trim() || '';
+    const distance = rawDistance ? Number(rawDistance) : 0;
+    const duration = rawDuration ? Number(rawDuration) : 0;
 
     if (!distance && !duration) {
         showNotification('⚠️ Wpisz dystans lub czas aktywności', 'warning');
+        return;
+    }
+    if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(duration) || duration < 0) {
+        showNotification('⚠️ Dystans i czas muszą być poprawnymi, nieujemnymi liczbami.', 'warning');
         return;
     }
 
