@@ -11,6 +11,8 @@ assert.notEqual(end, -1, 'Firestore write function should end before realtime sy
 const notifications = [];
 const writes = [];
 const storage = new Map();
+const syncStatuses = [];
+let realtimeStarts = 0;
 const appData = { tasks: ['x'.repeat(901 * 1024)], gallery: [] };
 const context = vm.createContext({
   AppData: appData,
@@ -26,10 +28,14 @@ const context = vm.createContext({
   localStorage: {
     setItem: (key, value) => storage.set(key, value)
   },
-  updateSyncStatus() {},
   showNotification: message => notifications.push(message),
-  window: {},
-  TextEncoder
+  window: { firebaseSyncPausedReason: 'cloud-data-deleted' },
+  TextEncoder,
+  setupRealtimeSync: () => {
+    realtimeStarts += 1;
+    context.window.firebaseRealtimeSyncActive = true;
+  },
+  updateSyncStatus: (...status) => syncStatuses.push(status)
 });
 vm.runInContext(
   `${source.slice(start, end)}; globalThis.save = saveDataToFirestore;`,
@@ -41,11 +47,16 @@ await assert.rejects(context.save(), /bezpieczny limit/i);
 assert.equal(writes.length, 0, 'oversized Firestore documents should not be sent');
 assert.equal(notifications.length, 1, 'oversized data warning should not spam');
 assert.ok(storage.has('kawaiiQuestData'), 'local data should remain saved after cloud rejection');
+assert.equal(context.window.firebaseSyncPausedReason, 'cloud-data-deleted', 'a rejected write must not clear the cloud deletion pause');
+assert.equal(realtimeStarts, 0, 'a rejected write must not restart realtime sync');
 
 appData.tasks = ['small task'];
 await context.save();
 assert.equal(writes.length, 1, 'a valid payload should still sync after reducing its size');
 assert.equal(writes[0][1].deleted, false, 'successful sync should clear a previous cloud deletion flag');
 assert.equal(context.window.firebasePayloadSizeWarningShown, false, 'successful sync should reset the warning guard');
+assert.equal(context.window.firebaseSyncPausedReason, null, 'a successful write should clear the cloud deletion pause');
+assert.equal(realtimeStarts, 1, 'a successful write should restart realtime sync after a cloud deletion');
+assert.equal(syncStatuses.at(-1)[1], 'Zsynchronizowano', 'a successful recovery write should report connected status');
 
 console.log('Firestore document size limit tests passed');

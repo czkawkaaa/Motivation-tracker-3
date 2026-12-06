@@ -520,6 +520,25 @@ async function saveDataToFirestore() {
         }
         throw error;
     }
+    resumeSyncAfterSuccessfulWrite();
+}
+
+function resumeSyncAfterSuccessfulWrite() {
+    if (window.firebaseSyncPausedReason !== 'cloud-data-deleted') return;
+
+    window.firebaseSyncPausedReason = null;
+    try {
+        setupRealtimeSync();
+    } catch (error) {
+        window.firebaseLastError = formatFirebaseError('REALTIME', error);
+        window.firebaseRealtimeSyncActive = false;
+        updateSyncStatus('error', 'Błąd realtime sync', '❌');
+        return;
+    }
+
+    if (window.firebaseRealtimeSyncActive) {
+        updateSyncStatus('connected', 'Zsynchronizowano', '✅');
+    }
 }
 
 function setupRealtimeSync() {
