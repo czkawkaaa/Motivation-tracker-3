@@ -172,4 +172,52 @@ const newCycleCloud = {
 };
 const newCycleMerged = smartMergeData(sameCycleLocal, newCycleCloud, newCycleCloud.lastModified);
 assert.deepEqual(newCycleMerged.challenge.completedDays, [], 'new challenge cycle must not inherit old completed days');
+
+const studioLocal = {
+    lastModified: 400,
+    challengeStudio: {
+        activeChallengeId: 'studio-local',
+        xp: 25,
+        badges: ['first-workout'],
+        certificates: [],
+        challenges: [{
+            id: 'studio-local',
+            name: 'Local challenge',
+            status: 'active',
+            schedule: [{ date: '2026-09-01', completed: true, exercises: [{ name: 'Squats', completed: true }] }]
+        }]
+    },
+    challengeStudioDraft: { name: 'Local draft' }
+};
+const studioCloud = {
+    lastModified: 500,
+    challengeStudio: {
+        activeChallengeId: 'studio-cloud',
+        xp: 60,
+        badges: ['3-day-streak'],
+        certificates: [{ id: 'certificate-1', challengeId: 'studio-cloud' }],
+        challenges: [{
+            id: 'studio-cloud',
+            name: 'Cloud challenge',
+            status: 'active',
+            schedule: [{ date: '2026-09-02', completed: true }]
+        }, {
+            id: 'studio-local',
+            name: 'Local challenge',
+            status: 'completed',
+            schedule: [{ date: '2026-09-01', completed: false, exercises: [{ name: 'Squats', completed: false }] }]
+        }]
+    },
+    challengeStudioDraft: { name: 'Cloud draft' }
+};
+const studioMerged = smartMergeData(studioLocal, studioCloud, studioCloud.lastModified);
+assert.equal(studioMerged.challengeStudio.xp, 60, 'studio XP should retain the highest synchronized value');
+assert.deepEqual(new Set(studioMerged.challengeStudio.badges), new Set(['first-workout', '3-day-streak']), 'studio badges should merge from both devices');
+assert.equal(studioMerged.challengeStudio.challenges.length, 2, 'studio challenges should merge by ID');
+assert.equal(studioMerged.challengeStudio.certificates.length, 1, 'studio certificates should persist across devices');
+assert.equal(studioMerged.challengeStudioDraft.name, 'Cloud draft', 'the newer studio draft should win');
+const overlappingStudioChallenge = studioMerged.challengeStudio.challenges.find(challenge => challenge.id === 'studio-local');
+assert.equal(overlappingStudioChallenge.schedule[0].completed, true, 'completed studio days should never be lost during a merge');
+assert.equal(overlappingStudioChallenge.schedule[0].exercises[0].completed, true, 'completed studio exercises should never be lost during a merge');
+assert.equal(overlappingStudioChallenge.status, 'completed', 'studio challenge status should not regress after a completed snapshot');
 console.log('challenge merge regression tests passed');
