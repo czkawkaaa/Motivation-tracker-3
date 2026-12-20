@@ -1,6 +1,4 @@
-# Firebase config with real credentials (keep this private!)
-# Uncomment the line below if you want to keep your Firebase config private
-# firebase-config.js
+# Firebase web config is public by design. Firebase security must be enforced by rules.
 
 # Node modules
 node_modules/

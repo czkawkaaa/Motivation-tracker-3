@@ -27,3 +27,4 @@ const safeOnAuthStateChanged = (authInstance, callback) => {
 };
 
 export { app, auth, db, safeOnAuthStateChanged as onAuthStateChanged, hasFirebaseConfig };
+export { firebaseConfig };

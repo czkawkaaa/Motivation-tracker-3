@@ -5,7 +5,9 @@
   "scripts": {
     "generate-config": "node scripts/generate-config.js",
     "test:firebase": "node scripts/test-merge.js && node scripts/test-firebase-sync-recovery.js && node scripts/test-firebase-save-queue.js && node scripts/test-firestore-size-limit.js",
-    "test:reset": "node scripts/test-reset-all-data.js"
+    "test:reset": "node scripts/test-reset-all-data.js",
+    "test": "npm run test:firebase && node scripts/test-json-backup.js && node scripts/test-reset-all-data.js",
+    "test:security": "node scripts/test-security-config.js"
   },
   "dependencies": {
     "dotenv": "^16.0.0"

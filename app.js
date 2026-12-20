@@ -4374,6 +4374,9 @@ function initSettings() {
             if (!file) return;
 
             try {
+                if (file.size > 5 * 1024 * 1024) {
+                    throw new Error('Plik kopii jest zbyt duży (limit 5 MB).');
+                }
                 const backup = validateAppDataBackup(JSON.parse(await file.text()));
                 const exportDate = backup.exportedAt
                     ? new Date(backup.exportedAt).toLocaleString()

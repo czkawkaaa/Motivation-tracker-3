@@ -74,21 +74,9 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
-        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js';
-        import { getFirestore, doc, getDoc, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
-
-        // Importuj config z głównego pliku
-        const response = await fetch('./firebase-config.js');
-        const configText = await response.text();
-        
-        // Wyciągnij firebaseConfig z modułu
-        const configMatch = configText.match(/const firebaseConfig = ({[\s\S]*?});/);
-        const firebaseConfig = eval('(' + configMatch[1] + ')');
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        import { GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
+        import { doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+        import { auth, db, onAuthStateChanged } from './firebase-config.js';
 
         let currentUser = null;
 
@@ -100,14 +88,15 @@
 
         function showStatus(message, type = 'info') {
             statusDiv.className = `status ${type}`;
-            statusDiv.innerHTML = message;
+            statusDiv.textContent = message;
         }
 
         function showOutput(title, data) {
-            outputDiv.innerHTML = `
-                <h3>${title}</h3>
-                <pre>${JSON.stringify(data, null, 2)}</pre>
-            `;
+            const heading = document.createElement('h3');
+            const content = document.createElement('pre');
+            heading.textContent = title;
+            content.textContent = JSON.stringify(data, null, 2);
+            outputDiv.replaceChildren(heading, content);
         }
 
         loginBtn.addEventListener('click', async () => {
@@ -168,11 +157,12 @@
                     const newData = {
                         data: currentData.data || {},
                         lastModified: Date.now(),
-                        email: currentUser.email
-                        // NIE ma pola 'deleted'
+                        email: currentUser.email,
+                        deleted: false,
+                        updatedAt: serverTimestamp()
                     };
 
-                    await setDoc(docRef, newData);
+                    await setDoc(docRef, newData, { merge: true });
                     
                     showStatus('✅ NAPRAWIONE! Dokument został zaktualizowany. Flaga "deleted" usunięta.', 'success');
                     showOutput('📄 Nowy dokument:', newData);
@@ -186,7 +176,9 @@
                     const newData = {
                         data: {},
                         lastModified: Date.now(),
-                        email: currentUser.email
+                        email: currentUser.email,
+                        deleted: false,
+                        updatedAt: serverTimestamp()
                     };
                     
                     await setDoc(docRef, newData);

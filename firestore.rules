@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      function validUserDocument(value) {
+        return value is map
+            && value.keys().hasOnly(['data', 'lastModified', 'email', 'deleted', 'updatedAt'])
+            && value.email is string
+            && value.lastModified is number
+            && value.lastModified >= 0
+            && value.deleted is bool
+            && value.updatedAt is timestamp
+            && (value.data == null || (value.data is map
+                && value.data.size() <= 100));
+      }
+
+      function stableIdentityFields(next, previous) {
+        return next.email == previous.email;
+      }
+
+      allow read: if request.auth != null
+                  && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.email == request.auth.token.email
+                    && validUserDocument(request.resource.data);
+
+      allow update: if request.auth != null
+                    && request.auth.uid == userId
+                    && validUserDocument(request.resource.data)
+                    && request.resource.data.email == request.auth.token.email
+                    && stableIdentityFields(request.resource.data, resource.data);
+
+      allow delete: if request.auth != null
+                    && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
