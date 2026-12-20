@@ -20,16 +20,16 @@ This is a defensive repository review. It does not include live Firebase/Google 
 | SEC-008 | PWA/service worker | The service worker caches app assets and static JSON, not private API responses. Cache-first behavior was used for static assets. | Low | A05 | `sw.js` | Keep private Firebase responses outside the cache and bump `CACHE_NAME` on security/dependency changes. | Fixed |
 | SEC-009 | Frontend headers | GitHub Pages does not apply the custom `_headers` file. The meta CSP in `index.html` does not enforce `frame-ancestors` or other response-only directives. | Medium | A05 | `index.html`, `_headers` | Use a host/CDN that supports response headers, or configure equivalent provider settings; verify delivered headers. | Owner/hosting action |
 | SEC-010 | Dependencies | `npm audit --omit=dev` reported zero known vulnerabilities in runtime dependencies. | Info | A06: Vulnerable Components | `package.json`, `package-lock.json` | Keep lockfile and Dependabot updates, and scan production deployments. | Fixed at audit time |
-| SEC-011 | Git history/secrets | One Firebase web API key was found in repository history and the working tree. It is a public client configuration identifier, not a secret. No private key or service-account credential was found. | Low | A02: Secrets Management | `firebase-config.js` | Restrict the API key and rotate only if a private credential or misconfigured secret is later found. Git rewriting is unnecessary for a public Firebase key. | Reported |
+| SEC-011 | Git history/secrets | The current working tree contains a Firebase web API key, which is public client configuration rather than a secret. The repository-history credential scan was not performed; no conclusion can be made about unreviewed history. | Low | A02: Secrets Management | `firebase-config.js`, repository history | Review full repository history using an approved internal secret scanner. Restrict the public API key; rotate credentials only if a private credential is found. | Current snapshot reviewed; history unreviewed |
 | SEC-012 | Data integrity/sync | Sync merges local/cloud snapshots and protects reset timestamps, but stale devices or malformed timestamps can still cause conflicting progress. | Medium | A08: Software and Data Integrity | `firebase-sync.js` | Keep monotonic `lastModified`/reset fields, prefer server timestamps, and add a conflict-resolution test with stale devices. | Existing controls; ongoing |
 | SEC-013 | External APIs/files | Google Fonts, YouTube thumbnails/iframes, Firebase/Google APIs and gstatic modules are third-party origins. No payment, email or AI provider call was found. | Low | A08/A05 | `index.html`, `app.js`, `firebase-sync.js` | Keep external modules pinned, consider Subresource Integrity where browser module support permits, and restrict iframe embedding. | Documented |
-| SEC-014 | CI/CD | Security workflows now run tests, npm audit and CodeQL with least-privilege permissions and commit-SHA-pinned actions. | Low | A08: Software and Data Integrity | `.github/` | Keep action pins current through reviewed Dependabot updates. | Fixed |
+| SEC-014 | CI/CD | Workflows are configured to run tests, npm audit and CodeQL with least-privilege permissions and commit-SHA-pinned actions. Whether GitHub Actions and Code Security are enabled and executing successfully is unverified. | Low | A08: Software and Data Integrity | `.github/` | Enable GitHub Actions/Code Security as applicable, verify successful runs, and keep action pins current through reviewed updates. | Workflow configuration added; provider status unverified |
 
 ## Areas reviewed
 
 ### 1. Exposed secrets and API keys
 
-- Reviewed tracked files and repository history for private keys, API key patterns and `.env` files.
+- Searched the current working tree for private-key and token patterns; the repository-history credential scan was not performed, so no conclusion about unreviewed history can be made.
 - `.env.example` contains only public/example Firebase values.
 - The Firebase `apiKey` is public web configuration and must not be treated as an authorization secret.
 - No service-role/admin key, OAuth client secret, payment key or AI key was found.
@@ -83,7 +83,7 @@ The app has reset markers, merge logic and save queues. It also keeps local back
 - Runtime dependencies currently audit with zero findings.
 - Dependabot is enabled for npm.
 - Security workflow runs tests and `npm audit`.
-- A CodeQL workflow should be added by the repository owner if GitHub Actions code/security scanning is enabled.
+- A CodeQL workflow is present in the repository; the owner should confirm CodeQL/Code Security is enabled and that the workflow runs successfully.
 
 ### 9. Cost and abuse exposure
 
@@ -140,7 +140,7 @@ Expected result: all cross-user and unauthenticated operations are denied.
 - Publish `firestore.rules` and verify a deployed ruleset.
 - Configure budget alerts, billing limits and provider quotas.
 - Restrict Firebase authorized domains.
-- Enable secret scanning and CodeQL in GitHub settings.
+- Enable secret scanning and CodeQL in GitHub settings; confirm the configured workflow runs successfully.
 - Configure GitHub Actions to use least-privilege permissions.
 - Use a host/CDN that supports response headers if enforcing `frame-ancestors`, `X-Frame-Options`, or strict response CSP is required.
 - Create the two-account test evidence and store it outside production user data.
