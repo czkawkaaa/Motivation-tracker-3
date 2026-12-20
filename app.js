@@ -1313,6 +1313,7 @@ let studioCalendarView = 'month';
 function getActiveStudioChallenge() {
     return AppData.customChallenges.find(challenge => challenge.status === 'active') ||
         AppData.customChallenges.find(challenge => challenge.status === 'paused') ||
+        AppData.customChallenges.find(challenge => challenge.status === 'completed') ||
         null;
 }
 
@@ -1423,6 +1424,11 @@ function readBuilderSchedule() {
     challenge.workoutDuration = Math.min(180, Math.max(5, Number(document.getElementById('builderWorkoutDuration').value) || 30));
     challenge.difficulty = document.getElementById('builderDifficulty').value;
     challenge.rewardsEnabled = document.getElementById('builderRewardsEnabled').checked;
+    challenge.days.forEach((day, index) => {
+        const date = new Date(`${challenge.startDate}T12:00:00`);
+        date.setDate(date.getDate() + index);
+        day.rest = challenge.restDays.includes(date.getDay());
+    });
 }
 
 function showBuilderStep(step) {
@@ -1583,11 +1589,15 @@ function renderChallengeStudio() {
         const dayIndex = Math.min(challenge.duration - 1, elapsed);
         const day = challenge.days[dayIndex] || challenge.days[0];
         const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
-        const percent = Math.round((completedCount / challenge.duration) * 100);
+        const workoutDayCount = challenge.days.filter(item => !item.rest).length;
+        const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
+        const percent = Math.round((completedCount / requiredCount) * 100);
         if (percentEl) percentEl.textContent = `${Math.min(percent, 100)}%`;
         if (barEl) barEl.style.width = `${Math.min(percent, 100)}%`;
-        if (daysEl) daysEl.textContent = `${completedCount}/${challenge.duration} dni`;
-        if (todayName) todayName.textContent = day?.rest ? 'Dzisiaj odpoczywasz' : `${challenge.icon} ${day?.exercises?.[0]?.name || challenge.name}`;
+        if (daysEl) daysEl.textContent = `${Math.min(completedCount, requiredCount)}/${requiredCount} dni`;
+        if (todayName) todayName.textContent = challenge.status === 'completed'
+            ? `${challenge.icon} Wyzwanie ukończone`
+            : day?.rest ? 'Dzisiaj odpoczywasz' : `${challenge.icon} ${day?.exercises?.[0]?.name || challenge.name}`;
         if (todayMeta) todayMeta.textContent = day?.rest
             ? 'Łagodny dzień regeneracji.'
             : `Dzień ${dayIndex + 1} • około ${challenge.workoutDuration} min • ${challenge.difficulty}`;
@@ -1598,10 +1608,11 @@ function renderChallengeStudio() {
                 : '<li>○ Nic do planowania — pozwól sobie odpocząć</li>';
         }
         if (startBtn) {
-            startBtn.disabled = day?.rest || !day?.exercises?.length;
+            startBtn.disabled = challenge.status === 'completed' || day?.rest || !day?.exercises?.length;
             startBtn.textContent = challenge.completedDates[getTodayKey()] ? 'Trening ukończony ✓' : 'Start treningu';
+            if (challenge.status === 'completed') startBtn.textContent = 'Wyzwanie ukończone ✓';
         }
-        if (certificateBtn) certificateBtn.disabled = completedCount < challenge.duration;
+        if (certificateBtn) certificateBtn.disabled = challenge.status !== 'completed' && completedCount < requiredCount;
     }
 
     const streak = challenge ? calculateStudioStreak(challenge) : 0;
@@ -1787,7 +1798,9 @@ function finishStudioWorkout() {
         challenge.completedDates[today] = true;
         challenge.xp = (challenge.xp || 0) + 25;
         const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
-        if (completedCount >= challenge.duration) challenge.status = 'completed';
+        const workoutDayCount = challenge.days.filter(day => !day.rest).length;
+        const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
+        if (completedCount >= requiredCount) challenge.status = 'completed';
     }
     saveData();
     document.getElementById('studioSessionModal').style.display = 'none';
@@ -1798,23 +1811,108 @@ function finishStudioWorkout() {
     showNotification('🎉 Trening ukończony! +25 XP', 'success');
 }
 
+function createStudioCertificateHtml(challenge, userName) {
+    const name = escapeHtml(userName || 'Użytkownik Kawaii Quest');
+    const challengeName = escapeHtml(challenge.name || 'Własne wyzwanie');
+    const icon = escapeHtml(challenge.icon || '🌸');
+    const completed = Object.keys(challenge.completedDates || {}).filter(Boolean).length;
+    const workoutDayCount = (challenge.days || []).filter(day => !day.rest).length;
+    const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
+    const completionDate = new Date().toLocaleDateString('pl-PL', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+    });
+
+    return `<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Certyfikat — ${challengeName}</title>
+    <style>
+        @page { size: A4 landscape; margin: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f8f0f5; color: #563348; font-family: Georgia, "Times New Roman", serif; }
+        .certificate {
+            width: 297mm; min-height: 210mm; margin: 0 auto; position: relative; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(145deg, #fffdfd 0%, #fff8fc 58%, #fff0f7 100%);
+            border: 12mm solid #fff; outline: 2px solid #df88ad; outline-offset: -7mm;
+        }
+        .certificate::before, .certificate::after {
+            content: ""; position: absolute; width: 95mm; height: 95mm; border-radius: 50%;
+            background: radial-gradient(circle, rgba(248,176,205,.28) 0 15%, transparent 16%);
+        }
+        .certificate::before { left: -48mm; top: -48mm; box-shadow: 25mm 25mm 0 rgba(248,176,205,.10); }
+        .certificate::after { right: -48mm; bottom: -48mm; box-shadow: -25mm -25mm 0 rgba(248,176,205,.10); }
+        .content { width: 235mm; text-align: center; position: relative; z-index: 1; }
+        .ornament { color: #db7da4; letter-spacing: .35em; font-size: 16px; }
+        .badge {
+            width: 28mm; height: 28mm; margin: 0 auto 5mm; display: grid; place-items: center;
+            border: 1.2mm solid #df88ad; border-radius: 50%; background: #fff; font-size: 17mm; line-height: 1;
+            box-shadow: 0 3mm 12mm rgba(168,82,126,.12);
+        }
+        h1 { margin: 3mm 0 4mm; color: #a84c79; font-size: 30mm; line-height: 1; font-weight: 600; }
+        .eyebrow { margin: 0 0 7mm; color: #8b657a; font-family: Arial, sans-serif; font-size: 5mm; letter-spacing: .18em; text-transform: uppercase; }
+        .recipient { margin: 3mm 0 2mm; color: #6f5062; font-size: 6mm; }
+        .recipient-name {
+            margin: 2mm auto 5mm; max-width: 180mm; padding: 2mm 8mm 4mm;
+            border-bottom: 1px solid #dfa1bd; color: #513244; font-size: 15mm; font-style: italic;
+        }
+        .challenge-name { margin: 5mm 0 3mm; color: #b65b87; font-size: 10mm; }
+        .details { margin: 4mm 0 0; color: #816274; font-family: Arial, sans-serif; font-size: 4.2mm; }
+        .footer { margin-top: 8mm; display: flex; justify-content: space-between; align-items: end; color: #9a7186; font-family: Arial, sans-serif; font-size: 3.8mm; }
+        .signature { min-width: 55mm; border-top: 1px solid #cda1b5; padding-top: 2mm; }
+        @media screen { body { padding: 16px; } .certificate { width: min(297mm, calc(100vw - 32px)); min-height: min(210mm, calc((100vw - 32px) * .707)); } }
+        @media print { body { background: #fff; } }
+    </style>
+</head>
+<body>
+    <main class="certificate">
+        <div class="content">
+            <div class="badge" aria-hidden="true">${icon}</div>
+            <div class="ornament">✦  ✦  ✦</div>
+            <p class="eyebrow">Certyfikat ukończenia</p>
+            <h1>KAWAII QUEST</h1>
+            <p class="recipient">Niniejszy certyfikat zostaje przyznany</p>
+            <p class="recipient-name">${name}</p>
+            <p class="recipient">za ukończenie wyzwania</p>
+            <p class="challenge-name">${challengeName}</p>
+            <p class="details">${Math.min(completed, requiredCount)} dni ukończonych • ${challenge.duration} dni programu • ${challenge.xp || 0} XP</p>
+            <div class="footer">
+                <div class="signature">${completionDate}</div>
+                <div class="signature">Motivation Tracker</div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>`;
+}
+
 function downloadStudioCertificate() {
     const challenge = getActiveStudioChallenge();
     if (!challenge) return;
     const completed = Object.keys(challenge.completedDates).filter(Boolean).length;
-    if (completed < challenge.duration) {
+    const workoutDayCount = challenge.days.filter(day => !day.rest).length;
+    const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
+    if (challenge.status !== 'completed' && completed < requiredCount) {
         showNotification('Certyfikat będzie dostępny po ukończeniu całego wyzwania.', 'warning');
         return;
     }
     const userName = document.getElementById('userName')?.textContent?.trim() || 'Użytkownik Kawaii Quest';
-    const content = `<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Certyfikat — ${escapeHtml(challenge.name)}</title><style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:Arial,sans-serif}.certificate{box-sizing:border-box;width:297mm;height:210mm;padding:28mm;text-align:center;background:#fff8fc;border:12px solid #ff9ac2}.certificate h1{font-size:42px;color:#d84f86;margin:20mm 0 8mm}.certificate h2{font-size:34px}.certificate p{font-size:18px}.badge{font-size:64px}</style></head><body><main class="certificate"><div class="badge">${escapeHtml(challenge.icon)}</div><h1>Certyfikat ukończenia</h1><p>został przyznany dla</p><h2>${escapeHtml(userName)}</h2><p>za ukończenie wyzwania</p><h2>${escapeHtml(challenge.name)}</h2><p>${challenge.duration} dni • ${completed} zapisanych treningów • ${challenge.xp || 0} XP</p></main></body></html>`;
+    const content = createStudioCertificateHtml(challenge, userName);
     const blob = new Blob([content], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = `${challenge.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'challenge'}-certyfikat.html`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNotification('🌸 Certyfikat został pobrany.', 'success');
 }
 
 function initChallengeStudio() {
