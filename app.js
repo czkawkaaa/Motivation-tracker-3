@@ -1501,6 +1501,25 @@ function collectBuilderExercises() {
     day.exercises = [...videos, ...custom];
 }
 
+function duplicateChallengeWeek(challenge, selectedIndex) {
+    if (!challenge?.days?.length) return 0;
+
+    const sourceWeekStart = Math.floor(selectedIndex / 7) * 7;
+    const sourceWeek = challenge.days
+        .slice(sourceWeekStart, sourceWeekStart + 7)
+        .map(day => JSON.parse(JSON.stringify(day.exercises || [])));
+
+    let copiedDays = 0;
+    for (let targetWeekStart = sourceWeekStart + 7; targetWeekStart < challenge.days.length; targetWeekStart += 7) {
+        for (let offset = 0; offset < 7 && targetWeekStart + offset < challenge.days.length; offset++) {
+            challenge.days[targetWeekStart + offset].exercises =
+                JSON.parse(JSON.stringify(sourceWeek[offset]));
+            copiedDays++;
+        }
+    }
+    return copiedDays;
+}
+
 function updateBuilderReview() {
     readBuilderBasics();
     readBuilderSchedule();
@@ -1909,11 +1928,13 @@ function initChallengeStudio() {
     document.getElementById('builderDuplicateWeekBtn')?.addEventListener('click', () => {
         collectBuilderExercises();
         const index = Number(document.getElementById('builderDaySelect').value || 0);
-        const sourceIndex = index < 7 ? 0 : Math.floor(index / 7) * 7;
-        for (let dayIndex = sourceIndex; dayIndex < Math.min(sourceIndex + 7, studioBuilderChallenge.days.length); dayIndex++) {
-            studioBuilderChallenge.days[dayIndex].exercises = JSON.parse(JSON.stringify(studioBuilderChallenge.days[index].exercises));
+        const copiedDays = duplicateChallengeWeek(studioBuilderChallenge, index);
+        if (copiedDays > 0) {
+            showNotification(`📅 Cały tydzień skopiowany na kolejne ${copiedDays >= 7 ? 'tygodnie' : 'dni'} wyzwania.`, 'success');
+            renderBuilderExercises();
+        } else {
+            showNotification('📅 To jest już ostatni tydzień. Nie ma kolejnego tygodnia do uzupełnienia.', 'info');
         }
-        showNotification('📅 Tydzień uzupełniony tym planem dnia.', 'success');
     });
     document.getElementById('builderBackBtn')?.addEventListener('click', () => showBuilderStep(studioBuilderStep - 1));
     document.getElementById('builderNextBtn')?.addEventListener('click', () => {
