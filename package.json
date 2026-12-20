@@ -12,7 +12,7 @@
     "test:security": "node scripts/test-security-config.js"
   },
   "dependencies": {
-    "dotenv": "^16.0.0"
+    "dotenv": "^18.0.10"
   },
   "description": "**Motywacyjna aplikacja stworzona przez Wiktorię Radomską**",
   "main": "app.js",
