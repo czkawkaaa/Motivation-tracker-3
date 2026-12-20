@@ -116,6 +116,82 @@ function smartMergeData(local, cloud, cloudLastModified = 0) {
     merged.rewardsGoal = cloudIsNewer
         ? (cloud.rewardsGoal ?? local.rewardsGoal ?? '')
         : (local.rewardsGoal ?? cloud.rewardsGoal ?? '');
+    {
+        const localStudio = local.challengeStudio && typeof local.challengeStudio === 'object' ? local.challengeStudio : {};
+        const cloudStudio = cloud.challengeStudio && typeof cloud.challengeStudio === 'object' ? cloud.challengeStudio : {};
+        const localChallenges = Array.isArray(localStudio.challenges) ? localStudio.challenges : [];
+        const cloudChallenges = Array.isArray(cloudStudio.challenges) ? cloudStudio.challenges : [];
+        const challengeById = new Map();
+        [...localChallenges, ...cloudChallenges].forEach(challenge => {
+            if (!challenge?.id) return;
+            const existing = challengeById.get(challenge.id);
+            if (!existing) {
+                challengeById.set(challenge.id, JSON.parse(JSON.stringify(challenge)));
+                return;
+            }
+            const localVersion = localChallenges.find(item => item?.id === challenge.id);
+            const cloudVersion = cloudChallenges.find(item => item?.id === challenge.id);
+            const preferred = cloudIsNewer ? (cloudVersion || existing) : (localVersion || existing);
+            const mergedChallenge = JSON.parse(JSON.stringify(preferred));
+            const scheduleByDate = new Map();
+            for (const day of [...(localVersion?.schedule || []), ...(cloudVersion?.schedule || [])]) {
+                if (!day?.date) continue;
+                const current = scheduleByDate.get(day.date);
+                if (!current) {
+                    scheduleByDate.set(day.date, JSON.parse(JSON.stringify(day)));
+                    continue;
+                }
+                const exerciseByName = new Map();
+                for (const exercise of [...(current.exercises || []), ...(day.exercises || [])]) {
+                    if (!exercise) continue;
+                    const key = exercise.name || exercise.id || JSON.stringify(exercise);
+                    const existingExercise = exerciseByName.get(key);
+                    exerciseByName.set(key, existingExercise
+                        ? { ...existingExercise, ...exercise, completed: Boolean(existingExercise.completed || exercise.completed) }
+                        : exercise);
+                }
+                scheduleByDate.set(day.date, {
+                    ...current,
+                    ...day,
+                    completed: Boolean(current.completed || day.completed),
+                    exercises: exerciseByName.size > 0 ? Array.from(exerciseByName.values()) : (day.exercises || current.exercises || [])
+                });
+            }
+            if (scheduleByDate.size > 0) {
+                mergedChallenge.schedule = Array.from(scheduleByDate.values()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+                const workoutDays = mergedChallenge.schedule.filter(scheduleDay => !scheduleDay.rest);
+                const allWorkoutsComplete = workoutDays.length > 0 && workoutDays.every(scheduleDay => scheduleDay.completed);
+                if (localVersion?.status === 'completed' || cloudVersion?.status === 'completed' || allWorkoutsComplete) {
+                    mergedChallenge.status = 'completed';
+                    mergedChallenge.completedAt = localVersion?.completedAt || cloudVersion?.completedAt || mergedChallenge.completedAt;
+                }
+            }
+            challengeById.set(challenge.id, mergedChallenge);
+        });
+        const localDraft = local.challengeStudioDraft;
+        const cloudDraft = cloud.challengeStudioDraft;
+        merged.challengeStudio = {
+            activeChallengeId: cloudIsNewer
+                ? (cloudStudio.activeChallengeId ?? localStudio.activeChallengeId ?? null)
+                : (localStudio.activeChallengeId ?? cloudStudio.activeChallengeId ?? null),
+            challenges: Array.from(challengeById.values()),
+            xp: Math.max(Number(localStudio.xp) || 0, Number(cloudStudio.xp) || 0),
+            badges: Array.from(new Set([
+                ...(Array.isArray(localStudio.badges) ? localStudio.badges : []),
+                ...(Array.isArray(cloudStudio.badges) ? cloudStudio.badges : [])
+            ])),
+            certificates: (() => {
+                const byId = new Map();
+                [...(cloudStudio.certificates || []), ...(localStudio.certificates || [])].forEach(certificate => {
+                    if (certificate?.id) byId.set(certificate.id, certificate);
+                });
+                return Array.from(byId.values());
+            })()
+        };
+        merged.challengeStudioDraft = cloudIsNewer
+            ? (cloudDraft ?? localDraft ?? null)
+            : (localDraft ?? cloudDraft ?? null);
+    }
     merged.challenge = { ...(cloudHasNewerChallenge ? cloud.challenge : local.challenge) };
     if (sameChallenge) {
         const localDays = Array.isArray(local.challenge?.completedDays) ? local.challenge.completedDays : [];

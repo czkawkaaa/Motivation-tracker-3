@@ -8,6 +8,8 @@ Kawaii Quest to konfigurowalny tracker wyzwań i codziennych nawyków. Nie narzu
 
 ## Co można śledzić
 
+- **Challenge Studio:** twórz własne wielodniowe wyzwania, zaczynaj od gotowych szablonów, wybieraj dni treningowe i odpoczynku, śledź dzisiejszy trening i ukończenie dni. Postęp, XP i certyfikaty są zapisywane lokalnie oraz synchronizowane przez Firebase.
+
 - **Wyzwanie:** własna nazwa i długość od 1 do 365 dni. Wyzwanie rozpoczyna się po zaakceptowaniu zasad.
 - **Codzienne zadania:** edytuj listę zadań, dodawaj i usuwaj pozycje oraz zmieniaj ich kolejność.
 - **Zadania według dni tygodnia:** opcjonalnie ustawiaj osobny zestaw zadań na każdy dzień tygodnia.

@@ -150,6 +150,7 @@
             <a href="#" class="nav-link" data-view="rewards">🎁 Nagrody</a>
             <a href="#" class="nav-link" data-view="stats">📊 Statystyki</a>
             <a href="#" class="nav-link" data-view="workouts">💪 Treningi</a>
+            <a href="#" class="nav-link" data-view="challenge-studio" aria-label="Otwórz Challenge Studio" title="Challenge Studio">💪✨ Challenge Studio</a>
             <a href="#" class="nav-link" data-view="rules">📜 Zasady</a>
             <a href="#" class="nav-link" data-view="gallery">🖼️ Galeria</a>
             <a href="#" class="nav-link" data-view="badges">🏆 Odznaki</a>
@@ -660,6 +661,36 @@
                     </div>
                     <div id="workoutsViewList" class="workout-list"></div>
                 </div>
+            </div>
+        </div>
+
+        <div class="view" id="view-challenge-studio" role="main" aria-label="Challenge Studio">
+            <div class="challenge-studio-shell">
+                <div class="studio-header">
+                    <div>
+                        <p class="eyebrow">Challenge Studio</p>
+                        <h1>Twój własny treningowy rytuał ✨</h1>
+                    </div>
+                    <button class="btn-primary" id="createChallengeBtn" type="button">＋ Utwórz wyzwanie</button>
+                </div>
+                <div class="studio-xp-row">
+                    <span>⭐ XP</span>
+                    <strong id="challengeStudioXp">0</strong>
+                </div>
+                <div id="challengeStudioToday"></div>
+                <div class="studio-section-heading">
+                    <h2>Twój kalendarz</h2>
+                    <div class="calendar-toggle" aria-label="Zakres kalendarza">
+                        <button type="button" class="studio-calendar-mode active" data-mode="month">Miesiąc</button>
+                        <button type="button" class="studio-calendar-mode" data-mode="week">Tydzień</button>
+                    </div>
+                </div>
+                <div id="challengeStudioCalendar" class="studio-calendar" aria-live="polite"></div>
+                <div class="studio-section-heading">
+                    <h2>Moje wyzwania</h2>
+                </div>
+                <div id="challengeStudioList" class="challenge-studio-list"></div>
+                <p class="health-disclaimer">To narzędzie ma charakter motywacyjny i nie zastępuje porady medycznej. W razie bólu, choroby lub pytań o bezpieczeństwo treningu skonsultuj się ze specjalistą.</p>
             </div>
         </div>
 
@@ -1416,6 +1447,92 @@
             </div>
         </div>
     </main>
+
+    <dialog id="challengeBuilderDialog" class="challenge-builder-dialog" aria-labelledby="challengeBuilderTitle">
+        <form id="challengeBuilderForm" class="challenge-builder-form">
+            <div class="studio-builder-header">
+                <div>
+                    <p class="eyebrow">Kreator wyzwania</p>
+                    <h2 id="challengeBuilderTitle">Stwórz swój plan</h2>
+                </div>
+                <button type="button" class="icon-button" id="challengeBuilderClose" aria-label="Zamknij kreator">✕</button>
+            </div>
+            <div class="studio-template-row" id="challengeTemplates"></div>
+            <div class="studio-builder-grid">
+                <label>Nazwa wyzwania
+                    <input id="challengeStudioName" name="name" maxlength="60" required>
+                </label>
+                <label>Emoji lub ikona
+                    <input id="challengeStudioEmoji" name="emoji" maxlength="4" value="🌸">
+                </label>
+                <label>Cel
+                    <select id="challengeStudioGoal" name="goal">
+                        <option value="strength">Siła</option>
+                        <option value="cardio">Cardio</option>
+                        <option value="flexibility">Elastyczność</option>
+                        <option value="weight-loss">Spalanie</option>
+                        <option value="custom">Własny</option>
+                    </select>
+                </label>
+                <label>Długość
+                    <select id="challengeStudioDuration" name="duration">
+                        <option value="7">7 dni</option>
+                        <option value="14">14 dni</option>
+                        <option value="21">21 dni</option>
+                        <option value="28" selected>28 dni</option>
+                        <option value="30">30 dni</option>
+                        <option value="custom">Własna</option>
+                    </select>
+                </label>
+                <label>Własna długość (dni)
+                    <input id="challengeStudioCustomDuration" name="customDuration" type="number" min="1" max="365" value="28">
+                </label>
+                <label>Data rozpoczęcia
+                    <input id="challengeStudioStartDate" name="startDate" type="date" required>
+                </label>
+                <label>Poziom
+                    <select id="challengeStudioDifficulty" name="difficulty">
+                        <option value="easy">Łatwy</option>
+                        <option value="medium" selected>Średni</option>
+                        <option value="hard">Trudny</option>
+                    </select>
+                </label>
+                <label>Czas treningu (min)
+                    <input id="challengeStudioPreferredDuration" name="preferredDuration" type="number" min="5" max="180" value="30">
+                </label>
+            </div>
+            <label>Krótki opis
+                <textarea id="challengeStudioDescription" name="description" maxlength="240" rows="3"></textarea>
+            </label>
+            <fieldset class="studio-rest-days">
+                <legend>Dni treningowe</legend>
+                <label><input type="checkbox" name="workoutDay" value="1" checked> Pon</label>
+                <label><input type="checkbox" name="workoutDay" value="2" checked> Wt</label>
+                <label><input type="checkbox" name="workoutDay" value="3" checked> Śr</label>
+                <label><input type="checkbox" name="workoutDay" value="4" checked> Cz</label>
+                <label><input type="checkbox" name="workoutDay" value="5" checked> Pt</label>
+                <label><input type="checkbox" name="workoutDay" value="6" checked> Sb</label>
+                <label><input type="checkbox" name="workoutDay" value="0" checked> Nd</label>
+            </fieldset>
+            <div class="studio-builder-actions">
+                <button type="button" class="btn-secondary" id="challengeSaveDraft">Zapisz szkic</button>
+                <button type="submit" class="btn-primary">Aktywuj wyzwanie</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="challengeWorkoutDialog" class="challenge-workout-dialog" aria-labelledby="challengeWorkoutTitle">
+        <div class="challenge-workout-shell">
+            <button type="button" class="icon-button" id="challengeWorkoutClose" aria-label="Zamknij trening">✕</button>
+            <p class="eyebrow" id="challengeWorkoutDayLabel">Dzień treningowy</p>
+            <h2 id="challengeWorkoutTitle">Gotowa na ruch?</h2>
+            <div id="challengeWorkoutExercise" class="challenge-workout-exercise"></div>
+            <div class="challenge-workout-actions">
+                <button type="button" class="btn-secondary" id="challengeWorkoutSkip">Pomiń ćwiczenie</button>
+                <button type="button" class="btn-primary" id="challengeWorkoutDone">Mark as done</button>
+            </div>
+        </div>
+    </dialog>
 
     <dialog id="rewardDateDialog" class="rewards-date-dialog" aria-labelledby="rewardDateTitle">
         <form id="rewardDateForm" class="rewards-date-form">
