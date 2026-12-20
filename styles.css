@@ -1077,40 +1077,45 @@ main {
     display: flex;
     align-items: center;
     gap: 0;
-    padding: 4px;
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: var(--hover-bg);
+    padding: 5px;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 22%, var(--border-color));
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--hover-bg), var(--card-bg));
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 
 .studio-view-button {
-    min-height: 40px;
-    padding: 0.55rem 0.85rem;
+    min-height: 42px;
+    padding: 0.58rem 0.95rem;
     border: 0;
-    border-radius: 10px;
+    border-radius: 999px;
     background: transparent;
     color: var(--text-secondary);
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 700;
+    font-family: var(--font-family);
+    font-size: 0.88rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .studio-view-button span {
     display: inline-block;
-    margin-right: 0.25rem;
-    font-size: 1rem;
+    margin-right: 0.32rem;
+    font-size: 1.08rem;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.08));
 }
 
 .studio-view-button:hover {
     color: var(--text-primary);
+    transform: translateY(-1px);
 }
 
 .studio-view-button.active {
-    background: var(--primary-color);
+    background: linear-gradient(135deg, var(--primary-color), color-mix(in srgb, var(--primary-color) 72%, #ffffff));
     color: #fff;
-    box-shadow: 0 5px 14px color-mix(in srgb, var(--primary-color) 35%, transparent);
+    box-shadow: 0 7px 16px color-mix(in srgb, var(--primary-color) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+    text-shadow: 0 1px 2px rgba(0,0,0,.12);
 }
 
 .studio-challenge-calendar {
@@ -1447,16 +1452,6 @@ main {
 
 .studio-session-actions button {
     flex: 1;
-}
-
-.challenge-studio-disclaimer {
-    margin: 1rem 0 0;
-    padding: 0.85rem 1rem;
-    border-radius: 12px;
-    background: var(--hover-bg);
-    color: var(--text-secondary);
-    font-size: 0.88rem;
-    line-height: 1.55;
 }
 
 .challenge-spotlight {
