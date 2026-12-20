@@ -147,11 +147,11 @@
         </div>
         <nav class="main-nav">
             <a href="#" class="nav-link active" data-view="dashboard">🏠 Główna</a>
+            <a href="#" class="nav-link" data-view="challenge-studio">🎯 Studio wyzwań</a>
             <a href="#" class="nav-link" data-view="calendar">📅 Kalendarz</a>
             <a href="#" class="nav-link" data-view="rewards">🎁 Nagrody</a>
             <a href="#" class="nav-link" data-view="stats">📊 Statystyki</a>
             <a href="#" class="nav-link" data-view="workouts">💪 Treningi</a>
-            <a href="#" class="nav-link" data-view="challenge-studio" aria-label="Otwórz Challenge Studio" title="Challenge Studio">💪✨ Challenge Studio</a>
             <a href="#" class="nav-link" data-view="rules">📜 Zasady</a>
             <a href="#" class="nav-link" data-view="gallery">🖼️ Galeria</a>
             <a href="#" class="nav-link" data-view="badges">🏆 Odznaki</a>
@@ -376,6 +376,79 @@
                     </div>
                 </section>
             </div>
+        </div>
+
+        <div class="view" id="view-challenge-studio">
+            <section class="challenge-studio-shell">
+                <header class="challenge-studio-header">
+                    <div>
+                        <p class="eyebrow">Challenge Studio</p>
+                        <h1>Moje wyzwania</h1>
+                        <p>Twórz własne programy i wykonuj jeden trening dziennie.</p>
+                    </div>
+                    <button class="btn-primary" id="createChallengeBtn" type="button">＋ Utwórz wyzwanie</button>
+                </header>
+
+                <div class="challenge-studio-grid">
+                    <section class="card challenge-studio-progress-card">
+                        <div id="studioTodayCard">
+                            <p class="eyebrow">Dzisiejszy trening</p>
+                            <h2 id="studioTodayName">Nie masz aktywnego wyzwania</h2>
+                            <p id="studioTodayMeta">Utwórz wyzwanie lub wybierz gotowy szablon.</p>
+                            <ul id="studioTodayChecklist" class="studio-checklist"></ul>
+                            <button class="btn-primary" id="startStudioWorkoutBtn" type="button" disabled>Start treningu</button>
+                        </div>
+                        <div class="challenge-studio-progress-copy">
+                            <span>Postęp</span>
+                            <strong id="studioChallengePercent">0%</strong>
+                        </div>
+                        <div class="progress-bar-large"><div class="progress-fill-large" id="studioChallengeProgressBar" style="width: 0%"></div></div>
+                        <p id="studioChallengeDays">0/0 dni</p>
+                    </section>
+
+                    <section class="card challenge-studio-actions-card">
+                        <h2>Streak i nagrody</h2>
+                        <div class="studio-mini-stats">
+                            <span>🔥 <strong id="studioStreak">0</strong> dni</span>
+                            <span>✨ <strong id="studioXp">0</strong> XP</span>
+                        </div>
+                        <button class="btn-secondary" id="downloadCertificateBtn" type="button" disabled>Pobierz certyfikat</button>
+                    </section>
+                </div>
+
+                <section class="card studio-calendar-card">
+                    <div class="section-header studio-calendar-header">
+                        <h2 id="studioCalendarTitle">Kalendarz wyzwania</h2>
+                        <div class="studio-view-toggle" role="group" aria-label="Widok kalendarza">
+                            <button type="button" class="studio-view-button active" data-studio-view="month" aria-pressed="true">
+                                <span aria-hidden="true">▦</span> Miesiąc
+                            </button>
+                            <button type="button" class="studio-view-button" data-studio-view="week" aria-pressed="false">
+                                <span aria-hidden="true">▤</span> Tydzień
+                            </button>
+                        </div>
+                    </div>
+                    <div id="studioChallengeCalendar" class="studio-challenge-calendar"></div>
+                </section>
+
+                <section class="studio-challenges-section">
+                    <div class="section-header"><h2>Moja lista</h2></div>
+                    <div id="studioChallengeList" class="studio-challenge-list"></div>
+                </section>
+
+                <section class="card studio-templates">
+                    <h2>Gotowe szablony</h2>
+                    <div class="studio-template-grid">
+                        <button type="button" class="studio-template" data-template="beginner"><span>🌱</span><strong>Start 14 dni</strong><small>Łagodne pełne ciało</small></button>
+                        <button type="button" class="studio-template" data-template="core"><span>🎀</span><strong>Core 21 dni</strong><small>Stabilizacja i brzuch</small></button>
+                        <button type="button" class="studio-template" data-template="fullbody"><span>💪</span><strong>Pełne ciało 28 dni</strong><small>Siła i mobilność</small></button>
+                    </div>
+                </section>
+
+                <p class="challenge-studio-disclaimer">
+                    <strong>Uwaga:</strong> Aplikacja wspiera motywację i nie zastępuje porady medycznej. W razie bólu lub pytań o bezpieczeństwo treningu skonsultuj się ze specjalistą.
+                </p>
+            </section>
         </div>
 
         <div class="view" id="view-calendar">
@@ -665,35 +738,6 @@
             </div>
         </div>
 
-        <div class="view" id="view-challenge-studio" role="main" aria-label="Challenge Studio">
-            <div class="challenge-studio-shell">
-                <div class="studio-header">
-                    <div>
-                        <p class="eyebrow">Challenge Studio</p>
-                        <h1>Twój własny treningowy rytuał ✨</h1>
-                    </div>
-                    <button class="btn-primary" id="createChallengeBtn" type="button">＋ Utwórz wyzwanie</button>
-                </div>
-                <div class="studio-xp-row">
-                    <span>⭐ XP</span>
-                    <strong id="challengeStudioXp">0</strong>
-                </div>
-                <div id="challengeStudioToday"></div>
-                <div class="studio-section-heading">
-                    <h2>Twój kalendarz</h2>
-                    <div class="calendar-toggle" aria-label="Zakres kalendarza">
-                        <button type="button" class="studio-calendar-mode active" data-mode="month">Miesiąc</button>
-                        <button type="button" class="studio-calendar-mode" data-mode="week">Tydzień</button>
-                    </div>
-                </div>
-                <div id="challengeStudioCalendar" class="studio-calendar" aria-live="polite"></div>
-                <div class="studio-section-heading">
-                    <h2>Moje wyzwania</h2>
-                </div>
-                <div id="challengeStudioList" class="challenge-studio-list"></div>
-                <p class="health-disclaimer">To narzędzie ma charakter motywacyjny i nie zastępuje porady medycznej. W razie bólu, choroby lub pytań o bezpieczeństwo treningu skonsultuj się ze specjalistą.</p>
-            </div>
-        </div>
 
         <div class="view" id="view-rules">
             <div style="padding: 1rem;">
@@ -1449,92 +1493,6 @@
         </div>
     </main>
 
-    <dialog id="challengeBuilderDialog" class="challenge-builder-dialog" aria-labelledby="challengeBuilderTitle">
-        <form id="challengeBuilderForm" class="challenge-builder-form">
-            <div class="studio-builder-header">
-                <div>
-                    <p class="eyebrow">Kreator wyzwania</p>
-                    <h2 id="challengeBuilderTitle">Stwórz swój plan</h2>
-                </div>
-                <button type="button" class="icon-button" id="challengeBuilderClose" aria-label="Zamknij kreator">✕</button>
-            </div>
-            <div class="studio-template-row" id="challengeTemplates"></div>
-            <div class="studio-builder-grid">
-                <label>Nazwa wyzwania
-                    <input id="challengeStudioName" name="name" maxlength="60" required>
-                </label>
-                <label>Emoji lub ikona
-                    <input id="challengeStudioEmoji" name="emoji" maxlength="4" value="🌸">
-                </label>
-                <label>Cel
-                    <select id="challengeStudioGoal" name="goal">
-                        <option value="strength">Siła</option>
-                        <option value="cardio">Cardio</option>
-                        <option value="flexibility">Elastyczność</option>
-                        <option value="weight-loss">Spalanie</option>
-                        <option value="custom">Własny</option>
-                    </select>
-                </label>
-                <label>Długość
-                    <select id="challengeStudioDuration" name="duration">
-                        <option value="7">7 dni</option>
-                        <option value="14">14 dni</option>
-                        <option value="21">21 dni</option>
-                        <option value="28" selected>28 dni</option>
-                        <option value="30">30 dni</option>
-                        <option value="custom">Własna</option>
-                    </select>
-                </label>
-                <label>Własna długość (dni)
-                    <input id="challengeStudioCustomDuration" name="customDuration" type="number" min="1" max="365" value="28">
-                </label>
-                <label>Data rozpoczęcia
-                    <input id="challengeStudioStartDate" name="startDate" type="date" required>
-                </label>
-                <label>Poziom
-                    <select id="challengeStudioDifficulty" name="difficulty">
-                        <option value="easy">Łatwy</option>
-                        <option value="medium" selected>Średni</option>
-                        <option value="hard">Trudny</option>
-                    </select>
-                </label>
-                <label>Czas treningu (min)
-                    <input id="challengeStudioPreferredDuration" name="preferredDuration" type="number" min="5" max="180" value="30">
-                </label>
-            </div>
-            <label>Krótki opis
-                <textarea id="challengeStudioDescription" name="description" maxlength="240" rows="3"></textarea>
-            </label>
-            <fieldset class="studio-rest-days">
-                <legend>Dni treningowe</legend>
-                <label><input type="checkbox" name="workoutDay" value="1" checked> Pon</label>
-                <label><input type="checkbox" name="workoutDay" value="2" checked> Wt</label>
-                <label><input type="checkbox" name="workoutDay" value="3" checked> Śr</label>
-                <label><input type="checkbox" name="workoutDay" value="4" checked> Cz</label>
-                <label><input type="checkbox" name="workoutDay" value="5" checked> Pt</label>
-                <label><input type="checkbox" name="workoutDay" value="6" checked> Sb</label>
-                <label><input type="checkbox" name="workoutDay" value="0" checked> Nd</label>
-            </fieldset>
-            <div class="studio-builder-actions">
-                <button type="button" class="btn-secondary" id="challengeSaveDraft">Zapisz szkic</button>
-                <button type="submit" class="btn-primary">Aktywuj wyzwanie</button>
-            </div>
-        </form>
-    </dialog>
-
-    <dialog id="challengeWorkoutDialog" class="challenge-workout-dialog" aria-labelledby="challengeWorkoutTitle">
-        <div class="challenge-workout-shell">
-            <button type="button" class="icon-button" id="challengeWorkoutClose" aria-label="Zamknij trening">✕</button>
-            <p class="eyebrow" id="challengeWorkoutDayLabel">Dzień treningowy</p>
-            <h2 id="challengeWorkoutTitle">Gotowa na ruch?</h2>
-            <div id="challengeWorkoutExercise" class="challenge-workout-exercise"></div>
-            <div class="challenge-workout-actions">
-                <button type="button" class="btn-secondary" id="challengeWorkoutSkip">Pomiń ćwiczenie</button>
-                <button type="button" class="btn-primary" id="challengeWorkoutDone">Mark as done</button>
-            </div>
-        </div>
-    </dialog>
-
     <dialog id="rewardDateDialog" class="rewards-date-dialog" aria-labelledby="rewardDateTitle">
         <form id="rewardDateForm" class="rewards-date-form">
             <h2 id="rewardDateTitle">Zapisz osiągnięcie</h2>
@@ -1570,6 +1528,87 @@
         </div>
     </div>
     
+    <div class="studio-modal" id="challengeBuilderModal" role="dialog" aria-modal="true" aria-labelledby="challengeBuilderTitle" style="display:none;">
+        <div class="studio-modal-card studio-builder-card">
+            <div class="studio-modal-header">
+                <div>
+                    <p class="eyebrow">Kreator wyzwań</p>
+                    <h2 id="challengeBuilderTitle">Utwórz nowe wyzwanie</h2>
+                </div>
+                <button type="button" class="btn-secondary" id="closeChallengeBuilderBtn" aria-label="Zamknij kreator">✕</button>
+            </div>
+            <div class="studio-builder-progress"><span id="builderStepLabel">Krok 1 z 4</span><div><i id="builderProgressBar"></i></div></div>
+
+            <form id="challengeBuilderForm" novalidate>
+                <section class="builder-step" data-builder-step="1">
+                    <div class="builder-field-grid">
+                        <label>Nazwa<input id="builderName" type="text" maxlength="40" required placeholder="Np. 28-dniowe pełne ciało"></label>
+                        <label>Ikona<input id="builderIcon" type="text" maxlength="4" value="🌸" aria-label="Ikona lub emoji"></label>
+                        <label>Opis<textarea id="builderDescription" maxlength="180" rows="3" placeholder="Krótki opis celu"></textarea></label>
+                        <label>Cel<select id="builderGoal"><option value="strength">Siła</option><option value="cardio">Cardio</option><option value="flexibility">Elastyczność</option><option value="custom">Własny cel</option></select></label>
+                        <label>Długość<select id="builderDuration"><option value="7">7 dni</option><option value="14">14 dni</option><option value="21">21 dni</option><option value="28">28 dni</option><option value="30">30 dni</option><option value="custom">Inna</option></select></label>
+                        <label id="builderCustomDurationWrap" style="display:none;">Własna długość (7–365 dni)<input id="builderCustomDuration" type="number" min="7" max="365" value="28"></label>
+                        <label>Data startu<input id="builderStartDate" type="date"></label>
+                    </div>
+                </section>
+
+                <section class="builder-step" data-builder-step="2" style="display:none;">
+                    <div class="builder-field-grid">
+                        <fieldset><legend>Dni treningowe</legend><div id="builderRestDays" class="studio-day-picker"></div></fieldset>
+                        <label>Czas treningu (minuty)<input id="builderWorkoutDuration" type="number" min="5" max="180" value="30"></label>
+                        <label>Poziom<select id="builderDifficulty"><option value="beginner">Początkujący</option><option value="intermediate">Średni</option><option value="advanced">Zaawansowany</option></select></label>
+                    </div>
+                </section>
+
+                <section class="builder-step" data-builder-step="3" style="display:none;">
+                    <div class="builder-workouts-header">
+                        <label>Dzień<select id="builderDaySelect"></select></label>
+                        <button type="button" class="btn-secondary" id="builderCopyDayBtn">Kopiuj dzień</button>
+                        <button type="button" class="btn-secondary" id="builderDuplicateWeekBtn">Duplikuj tydzień</button>
+                    </div>
+                    <div class="builder-video-picker">
+                        <label>Wybierz film z biblioteki
+                            <select id="builderVideoSelect" aria-label="Film z biblioteki treningów"></select>
+                        </label>
+                        <button type="button" class="btn-primary" id="builderAddVideoBtn">＋ Dodaj film do dnia</button>
+                    </div>
+                    <div class="builder-video-url">
+                        <label>Lub wklej link YouTube
+                            <input id="builderVideoUrl" type="url" placeholder="https://youtube.com/watch?v=...">
+                        </label>
+                        <button type="button" class="btn-secondary" id="builderAddVideoUrlBtn">Dodaj link</button>
+                    </div>
+                    <div id="builderExerciseList" class="builder-exercise-list"></div>
+                    <button type="button" class="btn-secondary" id="builderAddExerciseBtn">＋ Dodaj własny trening (opcjonalnie)</button>
+                </section>
+
+                <section class="builder-step" data-builder-step="4" style="display:none;">
+                    <div class="builder-review">
+                        <h3 id="builderReviewTitle"></h3>
+                        <p id="builderReviewSummary"></p>
+                        <label><input id="builderRewardsEnabled" type="checkbox" checked> Przyznawaj XP i odznaki za ukończenie</label>
+                    </div>
+                </section>
+
+                <div class="studio-modal-actions">
+                    <button type="button" class="btn-secondary" id="builderBackBtn">Wstecz</button>
+                    <button type="button" class="btn-secondary" id="builderSaveDraftBtn">Zapisz szkic</button>
+                    <button type="button" class="btn-primary" id="builderNextBtn">Dalej</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="studio-modal" id="studioSessionModal" role="dialog" aria-modal="true" aria-labelledby="studioSessionTitle" style="display:none;">
+        <div class="studio-modal-card studio-session-card">
+            <div class="studio-modal-header">
+                <div><p class="eyebrow">Trening</p><h2 id="studioSessionTitle">Dzisiejszy trening</h2></div>
+                <button type="button" class="btn-secondary" id="closeStudioSessionBtn" aria-label="Zamknij trening">✕</button>
+            </div>
+            <div id="studioSessionContent"></div>
+        </div>
+    </div>
+
     <footer>
         <p>Made with 💖</p>
     </footer>

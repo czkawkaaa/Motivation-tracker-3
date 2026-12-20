@@ -22,6 +22,7 @@ const AppData = {
         certificates: []
     },
     challengeStudioDraft: null,
+    customChallenges: [],
     challenge: {
         currentDay: 0,
         totalDays: 75,
@@ -260,6 +261,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     loadData();
     initNavigation();
+    initChallengeStudio();
     initThemeSystem();
     initDashboard();
     initCalendar();
@@ -367,6 +369,18 @@ function hasMeaningfulAppData(data) {
     }
 
     return false;
+}
+
+function normalizeChallengeStudioState() {
+    if (!Array.isArray(AppData.customChallenges)) AppData.customChallenges = [];
+    AppData.customChallenges.forEach(challenge => {
+        if (!challenge.id) challenge.id = `challenge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        challenge.duration = Math.min(365, Math.max(7, Number(challenge.duration) || 28));
+        challenge.status = ['draft', 'active', 'paused', 'completed'].includes(challenge.status) ? challenge.status : 'draft';
+        challenge.completedDates = challenge.completedDates && typeof challenge.completedDates === 'object' ? challenge.completedDates : {};
+        challenge.restDays = Array.isArray(challenge.restDays) ? challenge.restDays : [];
+        challenge.days = Array.isArray(challenge.days) ? challenge.days : [];
+    });
 }
 
 function normalizeChallengeState() {
@@ -595,6 +609,7 @@ function loadData() {
     if (typeof ensureChallengeStudio === 'function') ensureChallengeStudio();
 
     normalizeChallengeState();
+    normalizeChallengeStudioState();
 
     if (!Array.isArray(AppData.settings?.restDays)) {
         AppData.settings.restDays = getRestDays();
@@ -628,6 +643,7 @@ let preserveLocalBackupDuringImport = false;
 
 function saveData() {
     normalizeChallengeState();
+    normalizeChallengeStudioState();
 
     // ZAWSZE ustaw timestamp PRZED zapisem
     AppData.lastModified = Date.now();
@@ -1285,6 +1301,673 @@ function isStreakGapAllowed(fromDate, toDate) {
 }
 
 // ======================
+// CHALLENGE STUDIO
+// ======================
+let studioBuilderStep = 1;
+let studioBuilderChallenge = null;
+let studioBuilderCopiedDay = null;
+let studioActiveSession = null;
+let studioSessionIndex = 0;
+let studioCalendarView = 'month';
+
+function getActiveStudioChallenge() {
+    return AppData.customChallenges.find(challenge => challenge.status === 'active') ||
+        AppData.customChallenges.find(challenge => challenge.status === 'paused') ||
+        null;
+}
+
+function createStudioTemplate(type) {
+    const templates = {
+        beginner: { name: 'Start 14 dni', icon: '🌱', description: 'Łagodny start dla ciała i regularności.', goal: 'strength', duration: 14, workoutDuration: 20, difficulty: 'beginner' },
+        core: { name: 'Core 21 dni', icon: '🎀', description: 'Codzienna stabilizacja i świadomość ruchu.', goal: 'flexibility', duration: 21, workoutDuration: 25, difficulty: 'beginner' },
+        fullbody: { name: 'Pełne ciało 28 dni', icon: '💪', description: 'Zrównoważony plan siły i mobilności.', goal: 'strength', duration: 28, workoutDuration: 30, difficulty: 'intermediate' }
+    };
+    const template = templates[type] || templates.beginner;
+    studioBuilderChallenge = createStudioChallengeDraft(template);
+    openChallengeBuilder();
+    populateBuilderFromChallenge();
+}
+
+function createStudioChallengeDraft(template = {}) {
+    const duration = Math.min(365, Math.max(7, Number(template.duration) || 28));
+    return {
+        id: `challenge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        name: template.name || '',
+        icon: template.icon || '🌸',
+        description: template.description || '',
+        goal: template.goal || 'custom',
+        duration,
+        startDate: getTodayKey(),
+        restDays: template.restDays || [0],
+        workoutDuration: template.workoutDuration || 30,
+        difficulty: template.difficulty || 'beginner',
+        rewardsEnabled: true,
+        status: 'draft',
+        xp: 0,
+        completedDates: {},
+        days: Array.from({ length: duration }, (_, index) => ({
+            day: index + 1,
+            rest: index > 0 && index % 7 === 6,
+            exercises: []
+        }))
+    };
+}
+
+function openChallengeBuilder(template) {
+    if (template) createStudioTemplate(template);
+    studioBuilderStep = 1;
+    if (!studioBuilderChallenge) studioBuilderChallenge = createStudioChallengeDraft();
+    populateBuilderFromChallenge();
+    document.getElementById('challengeBuilderModal').style.display = 'flex';
+}
+
+function closeChallengeBuilder() {
+    document.getElementById('challengeBuilderModal').style.display = 'none';
+}
+
+function populateBuilderFromChallenge() {
+    const challenge = studioBuilderChallenge;
+    document.getElementById('builderName').value = challenge.name || '';
+    document.getElementById('builderIcon').value = challenge.icon || '🌸';
+    document.getElementById('builderDescription').value = challenge.description || '';
+    document.getElementById('builderGoal').value = challenge.goal || 'custom';
+    document.getElementById('builderStartDate').value = challenge.startDate || getTodayKey();
+    document.getElementById('builderWorkoutDuration').value = challenge.workoutDuration || 30;
+    document.getElementById('builderDifficulty').value = challenge.difficulty || 'beginner';
+    document.getElementById('builderRewardsEnabled').checked = challenge.rewardsEnabled !== false;
+
+    const durationSelect = document.getElementById('builderDuration');
+    const preset = [7, 14, 21, 28, 30].includes(Number(challenge.duration));
+    durationSelect.value = preset ? String(challenge.duration) : 'custom';
+    document.getElementById('builderCustomDuration').value = challenge.duration || 28;
+    document.getElementById('builderCustomDurationWrap').style.display = preset ? 'none' : 'grid';
+
+    const dayNames = ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So'];
+    const restContainer = document.getElementById('builderRestDays');
+    restContainer.innerHTML = dayNames.map((name, index) =>
+        `<label><input type="checkbox" value="${index}" ${challenge.restDays.includes(index) ? 'checked' : ''}> ${name}</label>`
+    ).join('');
+
+    updateBuilderDaySelect();
+    refreshBuilderVideoSelect();
+    renderBuilderExercises();
+    showBuilderStep(studioBuilderStep);
+}
+
+function readBuilderBasics() {
+    const challenge = studioBuilderChallenge;
+    challenge.name = document.getElementById('builderName').value.trim();
+    challenge.icon = document.getElementById('builderIcon').value.trim() || '🌸';
+    challenge.description = document.getElementById('builderDescription').value.trim();
+    challenge.goal = document.getElementById('builderGoal').value;
+    const durationValue = document.getElementById('builderDuration').value;
+    const duration = durationValue === 'custom'
+        ? Number(document.getElementById('builderCustomDuration').value)
+        : Number(durationValue);
+    challenge.duration = Math.min(365, Math.max(7, duration || 28));
+    while (challenge.days.length < challenge.duration) {
+        challenge.days.push({
+            day: challenge.days.length + 1,
+            rest: challenge.days.length % 7 === 6,
+            exercises: []
+        });
+    }
+    if (challenge.days.length > challenge.duration) challenge.days = challenge.days.slice(0, challenge.duration);
+    challenge.days.forEach((day, index) => { day.day = index + 1; });
+    challenge.startDate = normalizeDateKey(document.getElementById('builderStartDate').value) || getTodayKey();
+}
+
+function readBuilderSchedule() {
+    const challenge = studioBuilderChallenge;
+    challenge.restDays = Array.from(document.querySelectorAll('#builderRestDays input:checked')).map(input => Number(input.value));
+    challenge.workoutDuration = Math.min(180, Math.max(5, Number(document.getElementById('builderWorkoutDuration').value) || 30));
+    challenge.difficulty = document.getElementById('builderDifficulty').value;
+    challenge.rewardsEnabled = document.getElementById('builderRewardsEnabled').checked;
+}
+
+function showBuilderStep(step) {
+    studioBuilderStep = Math.min(4, Math.max(1, step));
+    document.querySelectorAll('.builder-step').forEach(panel => {
+        panel.style.display = Number(panel.dataset.builderStep) === studioBuilderStep ? 'block' : 'none';
+    });
+    document.getElementById('builderStepLabel').textContent = `Krok ${studioBuilderStep} z 4`;
+    document.getElementById('builderProgressBar').style.width = `${studioBuilderStep * 25}%`;
+    document.getElementById('builderBackBtn').style.visibility = studioBuilderStep === 1 ? 'hidden' : 'visible';
+    document.getElementById('builderNextBtn').textContent = studioBuilderStep === 4 ? 'Aktywuj wyzwanie' : 'Dalej';
+    if (studioBuilderStep === 4) updateBuilderReview();
+}
+
+function refreshBuilderVideoSelect() {
+    const select = document.getElementById('builderVideoSelect');
+    if (!select) return;
+    const workouts = AppData.settings?.workouts || [];
+    if (!workouts.length) {
+        select.innerHTML = '<option value="">Najpierw dodaj filmy w zakładce Treningi</option>';
+        select.disabled = true;
+        return;
+    }
+    select.disabled = false;
+    select.innerHTML = workouts.map((workout, index) =>
+        `<option value="${escapeHtml(workout.videoId)}">${escapeHtml(getWorkoutCategoryLabel(workout.category || 'video'))} — film ${index + 1}</option>`
+    ).join('');
+}
+
+function updateBuilderDaySelect() {
+    const select = document.getElementById('builderDaySelect');
+    if (!select) return;
+    select.innerHTML = studioBuilderChallenge.days.map(day => `<option value="${day.day - 1}">Dzień ${day.day}</option>`).join('');
+}
+
+function renderBuilderExercises() {
+    const list = document.getElementById('builderExerciseList');
+    const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+    const day = studioBuilderChallenge.days[selectedIndex];
+    if (!day) return;
+    if (!day.exercises.length) {
+        list.innerHTML = '<p style="color:var(--text-secondary);">Brak filmów tego dnia. Wybierz film z biblioteki lub wklej link YouTube.</p>';
+        return;
+    }
+    list.innerHTML = day.exercises.map((exercise, index) => {
+        const videoId = exercise.videoId;
+        if (videoId) {
+            return `<div class="builder-video-item" data-exercise-index="${index}">
+                <img src="https://img.youtube.com/vi/${escapeHtml(videoId)}/mqdefault.jpg" alt="">
+                <div><strong>${escapeHtml(exercise.name || 'Trening wideo')}</strong><small style="display:block;color:var(--text-secondary);">YouTube • ${escapeHtml(exercise.category || 'trening')}</small></div>
+                <button type="button" class="btn-secondary builder-remove-exercise" aria-label="Usuń film">✕</button>
+            </div>`;
+        }
+        return `<div class="builder-exercise-row" data-exercise-index="${index}">
+            <input type="text" aria-label="Nazwa własnego treningu" value="${escapeHtml(exercise.name)}" data-field="name">
+            <input type="text" aria-label="Notatka" value="${escapeHtml(exercise.reps || '')}" data-field="reps">
+            <input type="hidden" value="${escapeHtml(exercise.sets || '1')}" data-field="sets">
+            <button type="button" class="btn-secondary builder-remove-exercise" aria-label="Usuń trening">✕</button>
+        </div>`;
+    }).join('');
+}
+
+function collectBuilderExercises() {
+    const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+    const day = studioBuilderChallenge.days[selectedIndex];
+    if (!day) return;
+    const videos = (day.exercises || []).filter(exercise => exercise.videoId);
+    const custom = Array.from(document.querySelectorAll('.builder-exercise-row')).map(row => {
+        const exercise = {};
+        row.querySelectorAll('[data-field]').forEach(field => exercise[field.dataset.field] = field.value.trim());
+        exercise.duration = String(studioBuilderChallenge.workoutDuration);
+        exercise.notes = '';
+        exercise.equipment = '';
+        return exercise;
+    });
+    day.exercises = [...videos, ...custom];
+}
+
+function updateBuilderReview() {
+    readBuilderBasics();
+    readBuilderSchedule();
+    document.getElementById('builderReviewTitle').textContent = `${studioBuilderChallenge.icon} ${studioBuilderChallenge.name || 'Nowe wyzwanie'}`;
+    document.getElementById('builderReviewSummary').textContent =
+        `${studioBuilderChallenge.duration} dni • ${studioBuilderChallenge.workoutDuration} min • ${studioBuilderChallenge.difficulty}`;
+}
+
+function saveStudioChallenge(status) {
+    readBuilderBasics();
+    readBuilderSchedule();
+    collectBuilderExercises();
+
+    if (!studioBuilderChallenge.name) {
+        showBuilderStep(1);
+        document.getElementById('builderName').focus();
+        showNotification('⚠️ Podaj nazwę wyzwania.', 'warning');
+        return;
+    }
+
+    if (status === 'active') {
+        AppData.customChallenges.forEach(challenge => {
+            if (challenge.status === 'active') challenge.status = 'paused';
+        });
+    }
+    studioBuilderChallenge.status = status;
+    const existingIndex = AppData.customChallenges.findIndex(challenge => challenge.id === studioBuilderChallenge.id);
+    if (existingIndex >= 0) AppData.customChallenges[existingIndex] = studioBuilderChallenge;
+    else AppData.customChallenges.push(studioBuilderChallenge);
+    saveData();
+    closeChallengeBuilder();
+    renderChallengeStudio();
+    showNotification(status === 'active' ? '✨ Wyzwanie aktywowane!' : '💾 Szkic zapisany.', 'success');
+}
+
+function renderChallengeStudio() {
+    normalizeChallengeStudioState();
+    const challenge = getActiveStudioChallenge();
+    const percentEl = document.getElementById('studioChallengePercent');
+    const barEl = document.getElementById('studioChallengeProgressBar');
+    const daysEl = document.getElementById('studioChallengeDays');
+    const todayName = document.getElementById('studioTodayName');
+    const todayMeta = document.getElementById('studioTodayMeta');
+    const checklist = document.getElementById('studioTodayChecklist');
+    const startBtn = document.getElementById('startStudioWorkoutBtn');
+    const certificateBtn = document.getElementById('downloadCertificateBtn');
+
+    if (!challenge) {
+        if (percentEl) percentEl.textContent = '0%';
+        if (barEl) barEl.style.width = '0%';
+        if (daysEl) daysEl.textContent = '0/0 dni';
+        if (todayName) todayName.textContent = 'Nie masz aktywnego wyzwania';
+        if (todayMeta) todayMeta.textContent = 'Utwórz wyzwanie lub wybierz gotowy szablon.';
+        if (checklist) checklist.innerHTML = '';
+        if (startBtn) startBtn.disabled = true;
+        if (certificateBtn) certificateBtn.disabled = true;
+    } else {
+        const start = new Date(challenge.startDate + 'T12:00:00');
+        const today = new Date(getTodayKey() + 'T12:00:00');
+        const elapsed = Math.max(0, Math.floor((today - start) / 86400000));
+        const dayIndex = Math.min(challenge.duration - 1, elapsed);
+        const day = challenge.days[dayIndex] || challenge.days[0];
+        const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
+        const percent = Math.round((completedCount / challenge.duration) * 100);
+        if (percentEl) percentEl.textContent = `${Math.min(percent, 100)}%`;
+        if (barEl) barEl.style.width = `${Math.min(percent, 100)}%`;
+        if (daysEl) daysEl.textContent = `${completedCount}/${challenge.duration} dni`;
+        if (todayName) todayName.textContent = day?.rest ? 'Dzisiaj odpoczywasz' : `${challenge.icon} ${day?.exercises?.[0]?.name || challenge.name}`;
+        if (todayMeta) todayMeta.textContent = day?.rest
+            ? 'Łagodny dzień regeneracji.'
+            : `Dzień ${dayIndex + 1} • około ${challenge.workoutDuration} min • ${challenge.difficulty}`;
+        if (checklist) {
+            const exercises = day?.rest ? [] : (day?.exercises || []);
+            checklist.innerHTML = exercises.length
+                ? exercises.map(exercise => `<li>▶ ${escapeHtml(exercise.name || 'Trening wideo')}${exercise.videoId ? ' • YouTube' : ''}</li>`).join('')
+                : '<li>○ Nic do planowania — pozwól sobie odpocząć</li>';
+        }
+        if (startBtn) {
+            startBtn.disabled = day?.rest || !day?.exercises?.length;
+            startBtn.textContent = challenge.completedDates[getTodayKey()] ? 'Trening ukończony ✓' : 'Start treningu';
+        }
+        if (certificateBtn) certificateBtn.disabled = completedCount < challenge.duration;
+    }
+
+    const streak = challenge ? calculateStudioStreak(challenge) : 0;
+    const xp = challenge ? challenge.xp || 0 : 0;
+    if (document.getElementById('studioStreak')) document.getElementById('studioStreak').textContent = streak;
+    if (document.getElementById('studioXp')) document.getElementById('studioXp').textContent = xp;
+    renderStudioChallengeList();
+    renderStudioCalendar(challenge);
+}
+
+function calculateStudioStreak(challenge) {
+    const dates = Object.keys(challenge.completedDates).sort();
+    if (!dates.length) return 0;
+    let streak = 0;
+    let cursor = new Date(getTodayKey() + 'T12:00:00');
+    for (let i = 0; i < 365; i++) {
+        const key = normalizeDateKey(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`);
+        if (challenge.completedDates[key]) streak++;
+        else if (streak === 0) cursor.setDate(cursor.getDate() - 1);
+        else break;
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+}
+
+function renderStudioChallengeList() {
+    const list = document.getElementById('studioChallengeList');
+    if (!list) return;
+    if (!AppData.customChallenges.length) {
+        list.innerHTML = `<div class="card studio-empty-state"><p>🌸</p><h3>Twoje studio jest gotowe</h3><p>Utwórz pierwszy program albo wybierz szablon poniżej.</p></div>`;
+        return;
+    }
+    list.innerHTML = AppData.customChallenges.map(challenge => {
+        const completed = Object.keys(challenge.completedDates).filter(Boolean).length;
+        const statusLabels = { draft: 'Szkic', active: 'Aktywne', paused: 'Wstrzymane', completed: 'Ukończone' };
+        let primaryAction = '';
+        if (challenge.status === 'draft') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="activate" data-id="${escapeHtml(challenge.id)}">Aktywuj</button>`;
+        else if (challenge.status === 'active') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="pause" data-id="${escapeHtml(challenge.id)}">Wstrzymaj</button>`;
+        else if (challenge.status === 'paused') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="activate" data-id="${escapeHtml(challenge.id)}">Wznów</button>`;
+        else if (challenge.status === 'completed') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="restart" data-id="${escapeHtml(challenge.id)}">Uruchom ponownie</button>`;
+        return `<article class="card studio-challenge-item" data-challenge-id="${escapeHtml(challenge.id)}">
+            <h3>${escapeHtml(challenge.icon)} ${escapeHtml(challenge.name)}</h3>
+            <p>${statusLabels[challenge.status] || 'Szkic'} • ${completed}/${challenge.duration} dni</p>
+            <div class="studio-challenge-item-actions">
+                ${primaryAction}
+                <button type="button" class="btn-secondary studio-action" data-action="edit" data-id="${escapeHtml(challenge.id)}">Edytuj</button>
+                <button type="button" class="btn-secondary studio-action" data-action="delete" data-id="${escapeHtml(challenge.id)}">Usuń</button>
+            </div>
+        </article>`;
+    }).join('');
+}
+
+function renderStudioCalendar(challenge) {
+    const calendar = document.getElementById('studioChallengeCalendar');
+    if (!calendar) return;
+    const title = document.getElementById('studioCalendarTitle');
+    const weekdayNames = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+    if (!challenge) {
+        calendar.innerHTML = '<p>Najpierw aktywuj wyzwanie, aby zobaczyć kalendarz.</p>';
+        if (title) title.textContent = 'Kalendarz wyzwania';
+        return;
+    }
+    const todayKey = getTodayKey();
+    const start = new Date(challenge.startDate + 'T12:00:00');
+    let dates = [];
+    if (studioCalendarView === 'week') {
+        const today = new Date(todayKey + 'T12:00:00');
+        const mondayOffset = (today.getDay() + 6) % 7;
+        const monday = new Date(today);
+        monday.setDate(today.getDate() - mondayOffset);
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(monday);
+            date.setDate(monday.getDate() + i);
+            dates.push(normalizeDateKey(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`));
+        }
+    } else {
+        const base = new Date(todayKey + 'T12:00:00');
+        const first = new Date(base.getFullYear(), base.getMonth(), 1);
+        const gridStart = new Date(first);
+        gridStart.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+        for (let i = 0; i < 35; i++) {
+            const date = new Date(gridStart);
+            date.setDate(gridStart.getDate() + i);
+            dates.push(normalizeDateKey(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`));
+        }
+    }
+
+    if (title) {
+        if (studioCalendarView === 'week') {
+            const firstDate = new Date(dates[0] + 'T12:00:00');
+            const lastDate = new Date(dates[dates.length - 1] + 'T12:00:00');
+            title.textContent = `Tydzień ${firstDate.getDate()}–${lastDate.getDate()} ${lastDate.toLocaleDateString('pl-PL', { month: 'long' })}`;
+        } else {
+            const monthDate = new Date(todayKey + 'T12:00:00');
+            title.textContent = monthDate.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+        }
+    }
+
+    calendar.innerHTML = dates.map(dateKey => {
+        const date = new Date(dateKey + 'T12:00:00');
+        const offset = Math.floor((date - start) / 86400000);
+        let state = 'upcoming';
+        let label = 'Nadchodzący';
+        if (offset < 0 || offset >= challenge.duration) {
+            state = 'outside';
+            label = 'Poza wyzwaniem';
+        }
+        else {
+            const day = challenge.days[offset];
+            if (challenge.completedDates[dateKey]) { state = 'completed'; label = 'Ukończony'; }
+            else if (dateKey === todayKey) { state = 'today'; label = 'Dzisiaj'; }
+            else if (day?.rest || challenge.restDays.includes(date.getDay())) { state = 'rest'; label = 'Regeneracja'; }
+            else if (dateKey < todayKey) { state = 'missed'; label = 'Do uzupełnienia'; }
+        }
+        return `<div class="studio-calendar-day ${state}" aria-label="${weekdayNames[(date.getDay() + 6) % 7]}, ${dateKey}: ${label}">
+            <div class="studio-calendar-day-header">
+                <strong>${date.getDate()}</strong>
+                <span class="studio-calendar-weekday">${weekdayNames[(date.getDay() + 6) % 7]}</span>
+            </div>
+            <small>${label}</small>
+        </div>`;
+    }).join('');
+}
+function startStudioWorkout() {
+    const challenge = getActiveStudioChallenge();
+    if (!challenge) return;
+    const start = new Date(challenge.startDate + 'T12:00:00');
+    const today = new Date(getTodayKey() + 'T12:00:00');
+    const dayIndex = Math.min(challenge.duration - 1, Math.max(0, Math.floor((today - start) / 86400000)));
+    const day = challenge.days[dayIndex];
+    if (!day || day.rest || !day.exercises.length) return;
+    studioActiveSession = { challengeId: challenge.id, dayIndex };
+    studioSessionIndex = 0;
+    document.getElementById('studioSessionModal').style.display = 'flex';
+    renderStudioSession();
+}
+
+function renderStudioSession() {
+    if (!studioActiveSession) return;
+    const challenge = AppData.customChallenges.find(item => item.id === studioActiveSession.challengeId);
+    const day = challenge?.days[studioActiveSession.dayIndex];
+    if (!challenge || !day) return;
+    const exercise = day.exercises[studioSessionIndex];
+    const content = document.getElementById('studioSessionContent');
+    if (!exercise) {
+        content.innerHTML = `
+            <div class="studio-session-exercise">
+                <h3>Wspaniale! 🌸</h3>
+                <p>Ukończyłeś dzisiejszy trening i zdobyłeś punkty za regularność.</p>
+            </div>
+            <div class="studio-session-actions">
+                <button type="button" class="btn-primary" id="finishStudioWorkoutBtn">Zakończ trening</button>
+            </div>`;
+        document.getElementById('finishStudioWorkoutBtn').addEventListener('click', finishStudioWorkout);
+        return;
+    }
+    const videoBlock = exercise.videoId
+        ? `<div class="studio-session-video"><iframe src="https://www.youtube.com/embed/${escapeHtml(exercise.videoId)}" title="${escapeHtml(exercise.name || 'Trening wideo')}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`
+        : `<div class="studio-session-exercise"><h3>${escapeHtml(exercise.name)}</h3><p>${escapeHtml(exercise.reps || 'Własny trening')}</p></div>`;
+    content.innerHTML = `
+        <p>Film ${studioSessionIndex + 1} z ${day.exercises.length}</p>
+        ${videoBlock}
+        <div class="studio-session-actions">
+            <button type="button" class="btn-secondary" id="skipStudioExerciseBtn">Pomiń</button>
+            <button type="button" class="btn-primary" id="doneStudioExerciseBtn">Wykonane</button>
+        </div>`;
+    document.getElementById('skipStudioExerciseBtn').addEventListener('click', () => {
+        studioSessionIndex++;
+        renderStudioSession();
+    });
+    document.getElementById('doneStudioExerciseBtn').addEventListener('click', () => {
+        studioSessionIndex++;
+        renderStudioSession();
+    });
+}
+
+function finishStudioWorkout() {
+    if (!studioActiveSession) return;
+    const challenge = AppData.customChallenges.find(item => item.id === studioActiveSession.challengeId);
+    if (!challenge) return;
+    const today = getTodayKey();
+    if (!challenge.completedDates[today]) {
+        challenge.completedDates[today] = true;
+        challenge.xp = (challenge.xp || 0) + 25;
+        const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
+        if (completedCount >= challenge.duration) challenge.status = 'completed';
+    }
+    saveData();
+    document.getElementById('studioSessionModal').style.display = 'none';
+    studioActiveSession = null;
+    studioSessionIndex = 0;
+    renderChallengeStudio();
+    createConfetti();
+    showNotification('🎉 Trening ukończony! +25 XP', 'success');
+}
+
+function downloadStudioCertificate() {
+    const challenge = getActiveStudioChallenge();
+    if (!challenge) return;
+    const completed = Object.keys(challenge.completedDates).filter(Boolean).length;
+    if (completed < challenge.duration) {
+        showNotification('Certyfikat będzie dostępny po ukończeniu całego wyzwania.', 'warning');
+        return;
+    }
+    const userName = document.getElementById('userName')?.textContent?.trim() || 'Użytkownik Kawaii Quest';
+    const content = `<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Certyfikat — ${escapeHtml(challenge.name)}</title><style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:Arial,sans-serif}.certificate{box-sizing:border-box;width:297mm;height:210mm;padding:28mm;text-align:center;background:#fff8fc;border:12px solid #ff9ac2}.certificate h1{font-size:42px;color:#d84f86;margin:20mm 0 8mm}.certificate h2{font-size:34px}.certificate p{font-size:18px}.badge{font-size:64px}</style></head><body><main class="certificate"><div class="badge">${escapeHtml(challenge.icon)}</div><h1>Certyfikat ukończenia</h1><p>został przyznany dla</p><h2>${escapeHtml(userName)}</h2><p>za ukończenie wyzwania</p><h2>${escapeHtml(challenge.name)}</h2><p>${challenge.duration} dni • ${completed} zapisanych treningów • ${challenge.xp || 0} XP</p></main></body></html>`;
+    const blob = new Blob([content], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${challenge.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'challenge'}-certyfikat.html`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function initChallengeStudio() {
+    normalizeChallengeStudioState();
+    const modal = document.getElementById('challengeBuilderModal');
+    const sessionModal = document.getElementById('studioSessionModal');
+    document.getElementById('createChallengeBtn')?.addEventListener('click', () => openChallengeBuilder());
+    document.getElementById('closeChallengeBuilderBtn')?.addEventListener('click', closeChallengeBuilder);
+    document.getElementById('closeStudioSessionBtn')?.addEventListener('click', () => {
+        sessionModal.style.display = 'none';
+        studioActiveSession = null;
+    });
+    document.getElementById('startStudioWorkoutBtn')?.addEventListener('click', startStudioWorkout);
+    document.getElementById('downloadCertificateBtn')?.addEventListener('click', downloadStudioCertificate);
+
+    document.querySelectorAll('.studio-template').forEach(button => {
+        button.addEventListener('click', () => createStudioTemplate(button.dataset.template));
+    });
+    document.querySelectorAll('[data-studio-view]').forEach(button => {
+        button.addEventListener('click', () => {
+            studioCalendarView = button.dataset.studioView;
+            document.querySelectorAll('[data-studio-view]').forEach(item => {
+                const isActive = item === button;
+                item.classList.toggle('active', isActive);
+                item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+            renderStudioCalendar(getActiveStudioChallenge());
+        });
+    });
+
+    document.getElementById('builderDuration')?.addEventListener('change', event => {
+        document.getElementById('builderCustomDurationWrap').style.display = event.target.value === 'custom' ? 'grid' : 'none';
+    });
+    document.getElementById('builderDaySelect')?.addEventListener('change', () => {
+        collectBuilderExercises();
+        renderBuilderExercises();
+    });
+    document.getElementById('builderAddVideoBtn')?.addEventListener('click', () => {
+        const select = document.getElementById('builderVideoSelect');
+        const videoId = select?.value;
+        if (!videoId) {
+            showNotification('⚠️ Najpierw dodaj film YouTube w zakładce Treningi.', 'warning');
+            return;
+        }
+        const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+        const workout = (AppData.settings.workouts || []).find(item => item.videoId === videoId);
+        const day = studioBuilderChallenge.days[selectedIndex];
+        if (day.exercises.some(exercise => exercise.videoId === videoId)) {
+            showNotification('Ten film jest już przypisany do tego dnia.', 'warning');
+            return;
+        }
+        day.exercises.push({
+            videoId,
+            name: 'Trening wideo',
+            category: workout?.category || 'video',
+            url: workout?.url || `https://youtube.com/watch?v=${videoId}`
+        });
+        renderBuilderExercises();
+    });
+    document.getElementById('builderAddVideoUrlBtn')?.addEventListener('click', () => {
+        const input = document.getElementById('builderVideoUrl');
+        const videoId = extractYouTubeVideoId(input?.value?.trim() || '');
+        if (!videoId) {
+            showNotification('⚠️ Wklej poprawny link YouTube.', 'warning');
+            return;
+        }
+        const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+        const day = studioBuilderChallenge.days[selectedIndex];
+        if (day.exercises.some(exercise => exercise.videoId === videoId)) {
+            showNotification('Ten film jest już przypisany do tego dnia.', 'warning');
+            return;
+        }
+        day.exercises.push({
+            videoId,
+            name: 'Trening wideo',
+            category: 'video',
+            url: input.value.trim()
+        });
+        input.value = '';
+        renderBuilderExercises();
+    });
+    document.getElementById('builderAddExerciseBtn')?.addEventListener('click', () => {
+        collectBuilderExercises();
+        const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+        studioBuilderChallenge.days[selectedIndex].exercises.push({
+            name: 'Nowe ćwiczenie', sets: '3', reps: '10', duration: String(studioBuilderChallenge.workoutDuration), rest: '60', notes: '', equipment: ''
+        });
+        renderBuilderExercises();
+    });
+    document.getElementById('builderExerciseList')?.addEventListener('click', event => {
+        const removeButton = event.target.closest('.builder-remove-exercise');
+        if (!removeButton) return;
+        const row = removeButton.closest('.builder-exercise-row');
+        const selectedIndex = Number(document.getElementById('builderDaySelect').value || 0);
+        collectBuilderExercises();
+        studioBuilderChallenge.days[selectedIndex].exercises.splice(Number(row.dataset.exerciseIndex), 1);
+        renderBuilderExercises();
+    });
+    document.getElementById('builderCopyDayBtn')?.addEventListener('click', () => {
+        collectBuilderExercises();
+        const index = Number(document.getElementById('builderDaySelect').value || 0);
+        studioBuilderCopiedDay = JSON.parse(JSON.stringify(studioBuilderChallenge.days[index].exercises));
+        const targetIndex = index + 1;
+        if (targetIndex < studioBuilderChallenge.days.length) {
+            studioBuilderChallenge.days[targetIndex].exercises = JSON.parse(JSON.stringify(studioBuilderCopiedDay));
+            document.getElementById('builderDaySelect').value = String(targetIndex);
+            renderBuilderExercises();
+        }
+        showNotification('📋 Plan dnia skopiowany na kolejny dzień.', 'info');
+    });
+    document.getElementById('builderDuplicateWeekBtn')?.addEventListener('click', () => {
+        collectBuilderExercises();
+        const index = Number(document.getElementById('builderDaySelect').value || 0);
+        const sourceIndex = index < 7 ? 0 : Math.floor(index / 7) * 7;
+        for (let dayIndex = sourceIndex; dayIndex < Math.min(sourceIndex + 7, studioBuilderChallenge.days.length); dayIndex++) {
+            studioBuilderChallenge.days[dayIndex].exercises = JSON.parse(JSON.stringify(studioBuilderChallenge.days[index].exercises));
+        }
+        showNotification('📅 Tydzień uzupełniony tym planem dnia.', 'success');
+    });
+    document.getElementById('builderBackBtn')?.addEventListener('click', () => showBuilderStep(studioBuilderStep - 1));
+    document.getElementById('builderNextBtn')?.addEventListener('click', () => {
+        if (studioBuilderStep === 1) readBuilderBasics();
+        if (studioBuilderStep === 2) readBuilderSchedule();
+        if (studioBuilderStep === 3) collectBuilderExercises();
+        if (studioBuilderStep === 4) saveStudioChallenge('active');
+        else showBuilderStep(studioBuilderStep + 1);
+    });
+    document.getElementById('builderSaveDraftBtn')?.addEventListener('click', () => saveStudioChallenge('draft'));
+
+    document.getElementById('studioChallengeList')?.addEventListener('click', event => {
+        const button = event.target.closest('.studio-action');
+        if (!button) return;
+        const challenge = AppData.customChallenges.find(item => item.id === button.dataset.id);
+        if (!challenge) return;
+        if (button.dataset.action === 'activate') {
+            AppData.customChallenges.forEach(item => { if (item.status === 'active') item.status = 'paused'; });
+            challenge.status = 'active';
+            saveData();
+            renderChallengeStudio();
+        } else if (button.dataset.action === 'pause') {
+            challenge.status = 'paused';
+            saveData();
+            renderChallengeStudio();
+        } else if (button.dataset.action === 'restart') {
+            challenge.status = 'active';
+            challenge.completedDates = {};
+            challenge.xp = 0;
+            AppData.customChallenges.forEach(item => { if (item !== challenge && item.status === 'active') item.status = 'paused'; });
+            saveData();
+            renderChallengeStudio();
+        } else if (button.dataset.action === 'edit') {
+            studioBuilderChallenge = JSON.parse(JSON.stringify(challenge));
+            openChallengeBuilder();
+        } else if (button.dataset.action === 'delete') {
+            if (!confirm('Usunąć to wyzwanie?')) return;
+            AppData.customChallenges = AppData.customChallenges.filter(item => item.id !== challenge.id);
+            saveData();
+            renderChallengeStudio();
+        }
+    });
+
+    modal?.addEventListener('click', event => { if (event.target === modal) closeChallengeBuilder(); });
+    sessionModal?.addEventListener('click', event => {
+        if (event.target === sessionModal) {
+            sessionModal.style.display = 'none';
+            studioActiveSession = null;
+        }
+    });
+    renderChallengeStudio();
+}
+
+// ======================
 // NAVIGATION SYSTEM
 // ======================
 function initNavigation() {
@@ -1338,6 +2021,21 @@ function initNavigation() {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToView('badges'); }
         });
     }
+
+    const studioStartBtn = document.getElementById('startChallengeStudioBtn');
+    if (studioStartBtn) {
+        studioStartBtn.addEventListener('click', () => startChallenge());
+    }
+
+    const openRulesBtn = document.getElementById('openChallengeRulesBtn');
+    if (openRulesBtn) {
+        openRulesBtn.addEventListener('click', () => goToView('rules'));
+    }
+
+    const openSettingsBtn = document.getElementById('openChallengeSettingsBtn');
+    if (openSettingsBtn) {
+        openSettingsBtn.addEventListener('click', () => goToView('settings'));
+    }
 }
 
 function switchView(viewName) {
@@ -1359,6 +2057,7 @@ function switchView(viewName) {
             updateBadgesDisplay();
             markBadgesAsViewed(); // Usuń glow po wejściu w widok
         }
+        if (viewName === 'challenge-studio') renderChallengeStudio();
     }
 }
 
@@ -2081,684 +2780,6 @@ function applyChallengeNameToUI() {
 }
 
 // ======================
-// CHALLENGE STUDIO
-// ======================
-const CHALLENGE_STUDIO_TEMPLATES = [
-    {
-        id: 'starter',
-        name: 'Początek pełnej siły',
-        emoji: '🌱',
-        goal: 'strength',
-        duration: 14,
-        difficulty: 'easy',
-        preferredDuration: 20,
-        description: 'Łagodny dwutygodniowy start z ruchem dla całego ciała.',
-        workoutDays: [1, 3, 5]
-    },
-    {
-        id: 'core',
-        name: 'Core w 7 dni',
-        emoji: '🍑',
-        goal: 'strength',
-        duration: 7,
-        difficulty: 'medium',
-        preferredDuration: 25,
-        description: 'Krótki tydzień skupiony na stabilizacji i mięśniach brzucha.',
-        workoutDays: [1, 2, 3, 4, 5, 6, 0]
-    },
-    {
-        id: 'full-body',
-        name: 'Full-body 28',
-        emoji: '🌸',
-        goal: 'strength',
-        duration: 28,
-        difficulty: 'medium',
-        preferredDuration: 30,
-        description: 'Czterotygodniowy plan treningów całego ciała z dniami regeneracji.',
-        workoutDays: [1, 2, 4, 5, 6]
-    }
-];
-
-const CHALLENGE_EXERCISES = [
-    { name: 'Przysiady', reps: '3 × 12', rest: 45, equipment: 'bez sprzętu' },
-    { name: 'Pompki', reps: '3 × 8-12', rest: 45, equipment: 'mata' },
-    { name: 'Deska', reps: '3 × 30 sek.', rest: 30, equipment: 'mata' },
-    { name: 'Marsz w miejscu', reps: '2 × 60 sek.', rest: 20, equipment: 'bez sprzętu' }
-];
-
-let challengeStudioCalendarMode = 'month';
-let challengeStudioSession = null;
-
-function ensureChallengeStudio() {
-    if (!AppData.challengeStudio || typeof AppData.challengeStudio !== 'object') {
-        AppData.challengeStudio = { challenges: [], activeChallengeId: null, xp: 0, badges: [], certificates: [] };
-    }
-    ['challenges', 'badges', 'certificates'].forEach(key => {
-        if (!Array.isArray(AppData.challengeStudio[key])) AppData.challengeStudio[key] = [];
-    });
-    AppData.challengeStudio.xp = Number(AppData.challengeStudio.xp) || 0;
-    return AppData.challengeStudio;
-}
-
-function generateChallengeSchedule(duration, startDate, workoutDays = [1, 2, 3, 4, 5]) {
-    const safeDuration = Math.max(1, Math.min(365, Number(duration) || 28));
-    const start = new Date((normalizeDateKey(startDate) || getTodayKey()) + 'T12:00:00');
-    const schedule = [];
-    for (let index = 0; index < safeDuration; index++) {
-        const date = new Date(start);
-        date.setDate(start.getDate() + index);
-        const dateKey = normalizeDateKey(date);
-        const rest = !workoutDays.map(Number).includes(date.getDay());
-        schedule.push({
-            day: index + 1,
-            date: dateKey,
-            rest,
-            exercises: rest ? [] : CHALLENGE_EXERCISES.map(exercise => ({ ...exercise })),
-            completed: false,
-            completionDate: null
-        });
-    }
-    return schedule;
-}
-
-function createChallengeStudioChallenge(input = {}) {
-    ensureChallengeStudio();
-    const duration = input.duration === 'custom'
-        ? Math.max(1, Math.min(365, Number(input.customDuration) || 28))
-        : Math.max(1, Math.min(365, Number(input.duration) || 28));
-    const workoutDays = Array.isArray(input.workoutDays)
-        ? input.workoutDays.map(Number)
-        : [1, 2, 3, 4, 5];
-    const challenge = {
-        id: `studio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name: String(input.name || 'Nowe wyzwanie').trim().slice(0, 60),
-        emoji: String(input.emoji || '🌸').slice(0, 4),
-        description: String(input.description || '').trim().slice(0, 240),
-        goal: String(input.goal || 'custom'),
-        duration,
-        startDate: normalizeDateKey(input.startDate) || getTodayKey(),
-        difficulty: String(input.difficulty || 'medium'),
-        preferredDuration: Math.max(5, Math.min(180, Number(input.preferredDuration) || 30)),
-        workoutDays,
-        status: input.status || 'active',
-        schedule: generateChallengeSchedule(duration, input.startDate, workoutDays),
-        rewards: {
-            xpPerWorkout: 25,
-            streakBonus: 10,
-            sticker: '🌟'
-        },
-        certificate: null,
-        createdAt: Date.now()
-    };
-    AppData.challengeStudio.challenges.unshift(challenge);
-    if (challenge.status === 'active') AppData.challengeStudio.activeChallengeId = challenge.id;
-    saveData();
-    return challenge;
-}
-
-function getActiveChallengeStudioChallenge() {
-    ensureChallengeStudio();
-    const studio = AppData.challengeStudio;
-    return studio.challenges.find(challenge => challenge.id === studio.activeChallengeId && challenge.status === 'active')
-        || studio.challenges.find(challenge => challenge.status === 'active')
-        || null;
-}
-
-function getChallengeStudioProgress(challenge) {
-    if (!challenge || !Array.isArray(challenge.schedule)) return { completed: 0, total: 0, percent: 0 };
-    const workoutDays = challenge.schedule.filter(day => !day.rest);
-    const completed = workoutDays.filter(day => day.completed).length;
-    const total = workoutDays.length;
-    return { completed, total, percent: total ? Math.round(completed / total * 100) : 0 };
-}
-
-function getChallengeStudioStreak(challenge) {
-    if (!challenge?.schedule) return 0;
-    const today = getTodayKey();
-    const candidates = [...challenge.schedule]
-        .filter(day => !day.rest && day.date <= today)
-        .sort((a, b) => b.date.localeCompare(a.date));
-    let streak = 0;
-    for (const day of candidates) {
-        if (!day.completed) break;
-        streak++;
-    }
-    return streak;
-}
-
-function unlockChallengeStudioBadge(id) {
-    ensureChallengeStudio();
-    if (!AppData.challengeStudio.badges.includes(id)) {
-        AppData.challengeStudio.badges.push(id);
-    }
-}
-
-function completeChallengeStudioWorkout(challengeId, dayIndex = null) {
-    ensureChallengeStudio();
-    const challenge = AppData.challengeStudio.challenges.find(item => item.id === challengeId);
-    if (!challenge) return false;
-    const today = getTodayKey();
-    let day = null;
-    if (Number.isInteger(dayIndex)) {
-        day = challenge.schedule[dayIndex];
-    } else {
-        day = challenge.schedule.find(item => item.date === today && !item.rest);
-    }
-    if (!day || day.rest || day.completed) return false;
-    day.completed = true;
-    day.completionDate = today;
-
-    const streak = getChallengeStudioStreak(challenge);
-    const xpEarned = 25 + (streak >= 3 ? 10 : 0);
-    AppData.challengeStudio.xp += xpEarned;
-    unlockChallengeStudioBadge('first-workout');
-    if (streak >= 3) unlockChallengeStudioBadge('3-day-streak');
-    if (streak >= 7) unlockChallengeStudioBadge('7-day-streak');
-    if (streak >= 14) unlockChallengeStudioBadge('14-day-streak');
-
-    const progress = getChallengeStudioProgress(challenge);
-    if (progress.completed === progress.total && progress.total > 0) {
-        challenge.status = 'completed';
-        challenge.completedAt = today;
-        unlockChallengeStudioBadge('challenge-finished');
-        createChallengeCertificate(challenge);
-    }
-    saveData();
-    if (typeof renderChallengeStudio === 'function') renderChallengeStudio();
-    showNotification(`✨ Trening ukończony! +${xpEarned} XP`, 'success');
-    return true;
-}
-
-function createChallengeCertificate(challenge) {
-    if (!challenge) return null;
-    const progress = getChallengeStudioProgress(challenge);
-    const certificate = {
-        id: `certificate-${challenge.id}`,
-        challengeId: challenge.id,
-        challengeName: challenge.name,
-        duration: challenge.duration,
-        completedAt: challenge.completedAt || getTodayKey(),
-        completedWorkouts: progress.completed,
-        userName: getChallengeDisplayName()
-    };
-    ensureChallengeStudio();
-    challenge.certificate = certificate.id;
-    AppData.challengeStudio.certificates = AppData.challengeStudio.certificates.filter(item => item.challengeId !== challenge.id);
-    AppData.challengeStudio.certificates.push(certificate);
-    return certificate;
-}
-
-function buildChallengeCertificateSvg(certificate) {
-    const name = escapeHtml(certificate.userName || 'Kawaii Quest');
-    const title = escapeHtml(certificate.challengeName || 'Wyzwanie');
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850">
-        <rect width="1200" height="850" rx="36" fill="#fff9fb"/>
-        <rect x="28" y="28" width="1144" height="794" rx="28" fill="none" stroke="#ff91ad" stroke-width="10"/>
-        <text x="600" y="175" text-anchor="middle" font-size="58" font-family="Georgia" fill="#d95f82">Certyfikat ukończenia</text>
-        <text x="600" y="290" text-anchor="middle" font-size="34" font-family="Arial" fill="#6d4b57">z wielką dumą przyznany dla</text>
-        <text x="600" y="380" text-anchor="middle" font-size="64" font-family="Georgia" fill="#3f2a31">${name}</text>
-        <path d="M360 430H840" stroke="#ffc0cf" stroke-width="5"/>
-        <text x="600" y="510" text-anchor="middle" font-size="42" font-family="Arial" fill="#d95f82">${title}</text>
-        <text x="600" y="595" text-anchor="middle" font-size="30" font-family="Arial" fill="#6d4b57">${certificate.duration} dni · ${certificate.completedWorkouts} ukończonych treningów</text>
-        <text x="600" y="680" text-anchor="middle" font-size="28" font-family="Arial" fill="#6d4b57">${escapeHtml(certificate.completedAt)}</text>
-        <text x="600" y="760" text-anchor="middle" font-size="44" fill="#ff91ad">🌸 ✨ 💖 ✨ 🌸</text>
-    </svg>`;
-}
-
-async function downloadChallengeCertificate(challengeId) {
-    ensureChallengeStudio();
-    const challenge = AppData.challengeStudio.challenges.find(item => item.id === challengeId);
-    if (!challenge) return false;
-    let certificate = AppData.challengeStudio.certificates.find(item => item.challengeId === challengeId);
-    if (!certificate) certificate = createChallengeCertificate(challenge);
-    if (!certificate) return false;
-
-    const svg = buildChallengeCertificateSvg(certificate);
-    try {
-        const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-        const svgUrl = URL.createObjectURL(svgBlob);
-        const image = new Image();
-        await new Promise((resolve, reject) => {
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = svgUrl;
-        });
-        const canvas = document.createElement('canvas');
-        canvas.width = 1200;
-        canvas.height = 850;
-        canvas.getContext('2d').drawImage(image, 0, 0);
-        URL.revokeObjectURL(svgUrl);
-        const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1));
-        if (pngBlob) {
-            const pngUrl = URL.createObjectURL(pngBlob);
-            const link = document.createElement('a');
-            link.href = pngUrl;
-            link.download = `${certificate.challengeName || 'challenge'}-certificate.png`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
-            return true;
-        }
-    } catch (error) {
-        console.warn('Nie udało się wygenerować PNG certyfikatu:', error);
-    }
-
-    const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const svgUrl = URL.createObjectURL(svgBlob);
-    const link = document.createElement('a');
-    link.href = svgUrl;
-    link.download = `${certificate.challengeName || 'challenge'}-certificate.svg`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
-    return true;
-}
-
-function renderChallengeStudioTemplates() {
-            const container = document.getElementById('challengeTemplates');
-            if (!container) return;
-            container.innerHTML = CHALLENGE_STUDIO_TEMPLATES.map(template =>
-                `<button type="button" class="studio-template" data-template-id="${template.id}">
-                    ${template.emoji} ${escapeHtml(template.name)}
-                </button>`
-            ).join('');
-            container.querySelectorAll('.studio-template').forEach(button => {
-                button.addEventListener('click', () => applyChallengeStudioTemplate(button.dataset.templateId));
-            });
-        }
-
-        function applyChallengeStudioTemplate(templateId) {
-            const template = CHALLENGE_STUDIO_TEMPLATES.find(item => item.id === templateId);
-            if (!template) return;
-            const name = document.getElementById('challengeStudioName');
-            const emoji = document.getElementById('challengeStudioEmoji');
-            const goal = document.getElementById('challengeStudioGoal');
-            const duration = document.getElementById('challengeStudioDuration');
-            const customDuration = document.getElementById('challengeStudioCustomDuration');
-            const difficulty = document.getElementById('challengeStudioDifficulty');
-            const preferred = document.getElementById('challengeStudioPreferredDuration');
-            const description = document.getElementById('challengeStudioDescription');
-            if (name) name.value = template.name;
-            if (emoji) emoji.value = template.emoji;
-            if (goal) goal.value = template.goal;
-            if (duration) duration.value = String(template.duration);
-            if (customDuration) customDuration.value = template.duration;
-            if (difficulty) difficulty.value = template.difficulty;
-            if (preferred) preferred.value = template.preferredDuration;
-            if (description) description.value = template.description;
-            document.querySelectorAll('input[name="workoutDay"]').forEach(input => {
-                input.checked = template.workoutDays.includes(Number(input.value));
-            });
-            AppData.challengeStudioDraft = getChallengeBuilderInput();
-            saveData();
-        }
-
-        function getChallengeBuilderInput() {
-            const duration = document.getElementById('challengeStudioDuration')?.value || '28';
-            return {
-                name: document.getElementById('challengeStudioName')?.value || '',
-                emoji: document.getElementById('challengeStudioEmoji')?.value || '🌸',
-                goal: document.getElementById('challengeStudioGoal')?.value || 'custom',
-                duration,
-                customDuration: Number(document.getElementById('challengeStudioCustomDuration')?.value) || 28,
-                startDate: document.getElementById('challengeStudioStartDate')?.value || getTodayKey(),
-                difficulty: document.getElementById('challengeStudioDifficulty')?.value || 'medium',
-                preferredDuration: Number(document.getElementById('challengeStudioPreferredDuration')?.value) || 30,
-                description: document.getElementById('challengeStudioDescription')?.value || '',
-                workoutDays: Array.from(document.querySelectorAll('input[name="workoutDay"]:checked')).map(input => Number(input.value))
-            };
-        }
-
-        function openChallengeBuilder(draft = null) {
-            const dialog = document.getElementById('challengeBuilderDialog');
-            if (!dialog) return;
-            renderChallengeStudioTemplates();
-            const startDate = document.getElementById('challengeStudioStartDate');
-            if (startDate) startDate.value = getTodayKey();
-            const data = draft || AppData.challengeStudioDraft;
-            if (data) {
-                const fields = {
-                    challengeStudioName: data.name,
-                    challengeStudioEmoji: data.emoji,
-                    challengeStudioGoal: data.goal,
-                    challengeStudioCustomDuration: data.customDuration,
-                    challengeStudioStartDate: data.startDate,
-                    challengeStudioDifficulty: data.difficulty,
-                    challengeStudioPreferredDuration: data.preferredDuration,
-                    challengeStudioDescription: data.description
-                };
-                Object.entries(fields).forEach(([id, value]) => {
-                    const element = document.getElementById(id);
-                    if (element && value !== undefined) element.value = value;
-                });
-                const duration = document.getElementById('challengeStudioDuration');
-                if (duration && data.duration) duration.value = data.duration;
-                if (Array.isArray(data.workoutDays)) {
-                    document.querySelectorAll('input[name="workoutDay"]').forEach(input => {
-                        input.checked = data.workoutDays.includes(Number(input.value));
-                    });
-                }
-            }
-            if (typeof dialog.showModal === 'function') dialog.showModal();
-        }
-
-        function closeChallengeBuilder() {
-            const dialog = document.getElementById('challengeBuilderDialog');
-            if (dialog?.close) dialog.close();
-        }
-
-        function renderChallengeStudioCalendar(challenge) {
-            const container = document.getElementById('challengeStudioCalendar');
-            if (!container) return;
-            if (!challenge) {
-                container.innerHTML = '<div class="studio-empty"><div class="studio-empty-illustration">🗓️</div><strong>Włącz wyzwanie, aby zobaczyć kalendarz</strong></div>';
-                return;
-            }
-            const schedule = [...challenge.schedule];
-            let visible = schedule;
-            if (challengeStudioCalendarMode === 'month') {
-                const monthStart = new Date(getTodayKey() + 'T12:00:00');
-                monthStart.setDate(1);
-                visible = schedule.filter(day => {
-                    const date = new Date(day.date + 'T12:00:00');
-                    return date.getMonth() === monthStart.getMonth() && date.getFullYear() === monthStart.getFullYear();
-                });
-            } else {
-                const today = new Date(getTodayKey() + 'T12:00:00');
-                const first = new Date(today);
-                first.setDate(today.getDate() - today.getDay());
-                const last = new Date(first);
-                last.setDate(first.getDate() + 6);
-                visible = schedule.filter(day => {
-                    const date = new Date(day.date + 'T12:00:00');
-                    return date >= first && date <= last;
-                });
-            }
-            if (visible.length === 0) {
-                container.innerHTML = '<div class="studio-empty"><strong>Brak dni do pokazania w tym zakresie</strong></div>';
-                return;
-            }
-            const today = getTodayKey();
-            container.innerHTML = visible.map(day => {
-                let state = 'upcoming';
-                let label = 'Nadchodzi';
-                if (day.rest) { state = 'rest'; label = 'Odpoczynek'; }
-                else if (day.completed) { state = 'completed'; label = 'Ukończone'; }
-                else if (day.date === today) { state = 'today'; label = 'Dziś'; }
-                else if (day.date < today) { state = 'missed'; label = 'Do nadrobienia'; }
-                const date = new Date(day.date + 'T12:00:00');
-                return `<div class="studio-day ${state}" title="${escapeHtml(day.date)}">
-                    <span class="studio-day-number">${date.getDate()}</span>
-                    <span class="studio-day-state">${label}</span>
-                </div>`;
-            }).join('');
-        }
-
-        function renderChallengeStudioToday(challenge) {
-            const container = document.getElementById('challengeStudioToday');
-            if (!container) return;
-            if (!challenge) {
-                container.innerHTML = `<div class="studio-today-card studio-empty">
-                    <div class="studio-empty-illustration">🧸💪</div>
-                    <h2>Twój pierwszy trening czeka</h2>
-                    <p>Utwórz wyzwanie lub wybierz gotowy szablon.</p>
-                    <button type="button" class="btn-primary" id="studioEmptyCreate">＋ Utwórz wyzwanie</button>
-                </div>`;
-                document.getElementById('studioEmptyCreate')?.addEventListener('click', () => openChallengeBuilder());
-                return;
-            }
-            const today = getTodayKey();
-            const day = challenge.schedule.find(item => item.date === today);
-            const progress = getChallengeStudioProgress(challenge);
-            const isRest = day?.rest;
-            const completed = day?.completed;
-            container.innerHTML = `<div class="studio-today-card">
-                <div class="studio-today-main">
-                    <div>
-                        <p class="eyebrow">Dzisiaj · ${escapeHtml(challenge.name)}</p>
-                        <h2>${isRest ? '🌙 Dzień odpoczynku' : `${challenge.emoji} Trening dnia ${day?.day || challenge.duration}`}</h2>
-                        <p>${isRest ? 'Regeneracja też jest częścią planu.' : `${challenge.preferredDuration} min · ${challenge.difficulty === 'easy' ? 'Łatwy' : challenge.difficulty === 'hard' ? 'Trudny' : 'Średni'} poziom`}</p>
-                    </div>
-                    ${isRest ? '<button type="button" class="btn-secondary" disabled>Nie ma treningu</button>'
-                        : `<button type="button" class="btn-primary" id="startStudioWorkout" ${completed ? 'disabled' : ''}>${completed ? 'Ukończono ✓' : 'Start workout'}</button>`}
-                </div>
-                <div class="studio-progress-track" aria-label="Postęp wyzwania"><span style="width:${progress.percent}%"></span></div>
-                <p>${progress.completed}/${progress.total} treningów · 🔥 ${getChallengeStudioStreak(challenge)} dni streak</p>
-            </div>`;
-            document.getElementById('startStudioWorkout')?.addEventListener('click', () => openChallengeWorkout(challenge.id));
-        }
-
-        function renderChallengeStudioList() {
-            const container = document.getElementById('challengeStudioList');
-            if (!container) return;
-            ensureChallengeStudio();
-            const challenges = AppData.challengeStudio.challenges;
-            if (challenges.length === 0) {
-                container.innerHTML = `<div class="studio-empty">
-                    <div class="studio-empty-illustration">🎀🏋️‍♀️</div>
-                    <h3>Nie ma jeszcze wyzwań</h3>
-                    <p>Gotowy? Pierwszy plan może być właśnie taki, jak lubisz.</p>
-                </div>`;
-                return;
-            }
-            container.innerHTML = challenges.map(challenge => {
-                const progress = getChallengeStudioProgress(challenge);
-                const statusLabel = challenge.status === 'completed' ? 'Ukończone' : challenge.status === 'draft' ? 'Szkic' : 'Aktywne';
-                const completedCertificate = challenge.status === 'completed';
-                return `<article class="challenge-studio-card" data-challenge-id="${challenge.id}">
-                    <div class="challenge-studio-card-header">
-                        <div><span>${challenge.emoji}</span><h3>${escapeHtml(challenge.name)}</h3></div>
-                        <span class="challenge-status">${statusLabel}</span>
-                    </div>
-                    <p>${escapeHtml(challenge.description || 'Własny plan treningowy')}</p>
-                    <p>${progress.completed}/${progress.total} treningów · ${challenge.duration} dni</p>
-                    <div class="studio-progress-track"><span style="width:${progress.percent}%"></span></div>
-                    <div class="challenge-card-actions">
-                        ${challenge.status !== 'completed'
-                            ? `<button type="button" class="btn-primary studio-activate" data-id="${challenge.id}">${challenge.status === 'draft' ? 'Aktywuj' : 'Włącz'}</button>`
-                            : ''}
-                        ${completedCertificate ? `<button type="button" class="btn-secondary studio-certificate" data-id="${challenge.id}">Pobierz PNG</button>` : ''}
-                        <button type="button" class="btn-secondary studio-pause" data-id="${challenge.id}">${challenge.status === 'paused' ? 'Wznów' : 'Wstrzymaj'}</button>
-                        <button type="button" class="btn-danger studio-delete" data-id="${challenge.id}" aria-label="Usuń wyzwanie ${escapeHtml(challenge.name)}">Usuń</button>
-                    </div>
-                </article>`;
-            }).join('');
-            container.querySelectorAll('.studio-activate').forEach(button => {
-                button.addEventListener('click', () => activateChallengeStudioChallenge(button.dataset.id));
-            });
-            container.querySelectorAll('.studio-pause').forEach(button => {
-                button.addEventListener('click', () => pauseChallengeStudioChallenge(button.dataset.id));
-            });
-            container.querySelectorAll('.studio-delete').forEach(button => {
-                button.addEventListener('click', () => deleteChallengeStudioChallenge(button.dataset.id));
-            });
-            container.querySelectorAll('.studio-certificate').forEach(button => {
-                button.addEventListener('click', () => downloadChallengeCertificate(button.dataset.id));
-            });
-        }
-
-        function activateChallengeStudioChallenge(id) {
-            ensureChallengeStudio();
-            AppData.challengeStudio.challenges.forEach(challenge => {
-                if (challenge.status !== 'completed') {
-                    if (challenge.id === id) challenge.status = 'active';
-                    else if (challenge.status === 'active') challenge.status = 'paused';
-                }
-            });
-            AppData.challengeStudio.activeChallengeId = id;
-            saveData();
-            renderChallengeStudio();
-        }
-
-        function pauseChallengeStudioChallenge(id) {
-            const challenge = AppData.challengeStudio.challenges.find(item => item.id === id);
-            if (!challenge) return;
-            if (challenge.status === 'paused') {
-                challenge.status = 'active';
-                AppData.challengeStudio.activeChallengeId = id;
-            } else if (challenge.status === 'active') {
-                challenge.status = 'paused';
-                if (AppData.challengeStudio.activeChallengeId === id) AppData.challengeStudio.activeChallengeId = null;
-            }
-            saveData();
-            renderChallengeStudio();
-        }
-
-        function deleteChallengeStudioChallenge(id) {
-            if (!confirm('Usunąć to wyzwanie i jego postęp?')) return;
-            ensureChallengeStudio();
-            AppData.challengeStudio.challenges = AppData.challengeStudio.challenges.filter(challenge => challenge.id !== id);
-            AppData.challengeStudio.certificates = AppData.challengeStudio.certificates.filter(certificate => certificate.challengeId !== id);
-            if (AppData.challengeStudio.activeChallengeId === id) AppData.challengeStudio.activeChallengeId = null;
-            saveData();
-            renderChallengeStudio();
-        }
-
-        function openChallengeWorkout(challengeId) {
-            ensureChallengeStudio();
-            const challenge = AppData.challengeStudio.challenges.find(item => item.id === challengeId);
-            if (!challenge) return;
-            const today = getTodayKey();
-            const day = challenge.schedule.find(item => item.date === today && !item.rest);
-            if (!day) return;
-            const exerciseIndex = day.exercises.findIndex(exercise => !exercise.completed);
-            const index = exerciseIndex >= 0 ? exerciseIndex : 0;
-            challengeStudioSession = { challengeId, dayIndex: challenge.schedule.indexOf(day), exerciseIndex: index };
-            const dialog = document.getElementById('challengeWorkoutDialog');
-            renderChallengeWorkout();
-            if (dialog?.showModal) dialog.showModal();
-        }
-
-        function renderChallengeWorkout() {
-            if (!challengeStudioSession) return;
-            ensureChallengeStudio();
-            const challenge = AppData.challengeStudio.challenges.find(item => item.id === challengeStudioSession.challengeId);
-            if (!challenge) return;
-            const day = challenge.schedule[challengeStudioSession.dayIndex];
-            if (!day) return;
-            const exercise = day.exercises[challengeStudioSession.exerciseIndex] || day.exercises[0];
-            const dayLabel = document.getElementById('challengeWorkoutDayLabel');
-            const exerciseContainer = document.getElementById('challengeWorkoutExercise');
-            if (dayLabel) dayLabel.textContent = `Dzień ${day.day} · ${challenge.preferredDuration} min`;
-            if (exerciseContainer) {
-                exerciseContainer.innerHTML = `<h3>${escapeHtml(exercise.name)}</h3>
-                    <p><strong>${escapeHtml(exercise.reps)}</strong></p>
-                    <p>Odpoczynek: ${Number(exercise.rest) || 30} sek. · ${escapeHtml(exercise.equipment)}</p>`;
-            }
-        }
-
-        function closeChallengeWorkout() {
-            const dialog = document.getElementById('challengeWorkoutDialog');
-            if (dialog?.close) dialog.close();
-            challengeStudioSession = null;
-            saveData();
-        }
-
-        function advanceChallengeWorkout(markExerciseComplete = true) {
-            if (!challengeStudioSession) return;
-            ensureChallengeStudio();
-            const challenge = AppData.challengeStudio.challenges.find(item => item.id === challengeStudioSession.challengeId);
-            if (!challenge) return;
-            const day = challenge.schedule[challengeStudioSession.dayIndex];
-            if (!day) return;
-            const exercise = day.exercises[challengeStudioSession.exerciseIndex];
-            if (exercise && markExerciseComplete) {
-                exercise.completed = true;
-                saveData();
-            }
-            const nextIndex = challengeStudioSession.exerciseIndex + 1;
-            if (nextIndex < day.exercises.length) {
-                challengeStudioSession.exerciseIndex = nextIndex;
-                renderChallengeWorkout();
-                return;
-            }
-            if (!markExerciseComplete) {
-                closeChallengeWorkout();
-                return;
-            }
-            completeChallengeStudioWorkout(challenge.id, challengeStudioSession.dayIndex);
-            closeChallengeWorkout();
-        }
-
-        function renderChallengeStudio() {
-            ensureChallengeStudio();
-            const xp = document.getElementById('challengeStudioXp');
-            if (xp) xp.textContent = AppData.challengeStudio.xp;
-            const challenge = getActiveChallengeStudioChallenge();
-            renderChallengeStudioToday(challenge);
-            renderChallengeStudioCalendar(challenge);
-            renderChallengeStudioList();
-        }
-
-        function initChallengeStudio() {
-            ensureChallengeStudio();
-            document.getElementById('createChallengeBtn')?.addEventListener('click', () => openChallengeBuilder());
-            document.getElementById('challengeBuilderClose')?.addEventListener('click', closeChallengeBuilder);
-            document.getElementById('challengeSaveDraft')?.addEventListener('click', () => {
-                const input = getChallengeBuilderInput();
-                if (!input.name.trim()) input.name = 'Nieukończony szkic';
-                input.status = 'draft';
-                createChallengeStudioChallenge(input);
-                AppData.challengeStudioDraft = null;
-                saveData();
-                closeChallengeBuilder();
-                renderChallengeStudio();
-                showNotification('💾 Szkic wyzwania zapisany', 'success');
-            });
-            document.getElementById('challengeBuilderForm')?.addEventListener('submit', event => {
-                event.preventEvent?.();
-                event.preventDefault();
-                const input = getChallengeBuilderInput();
-                if (!input.name.trim()) {
-                    showNotification('Podaj nazwę wyzwania.', 'warning');
-                    return;
-                }
-                if (input.workoutDays.length === 0) {
-                    showNotification('Wybierz co najmniej jeden dzień treningowy.', 'warning');
-                    return;
-                }
-                createChallengeStudioChallenge(input);
-                AppData.challengeStudioDraft = null;
-                saveData();
-                closeChallengeBuilder();
-                renderChallengeStudio();
-                showNotification('🌸 Wyzwanie aktywowane!', 'success');
-            });
-            document.getElementById('challengeWorkoutClose')?.addEventListener('click', closeChallengeWorkout);
-            document.getElementById('challengeWorkoutSkip')?.addEventListener('click', () => advanceChallengeWorkout(false));
-            document.getElementById('challengeWorkoutDone')?.addEventListener('click', () => advanceChallengeWorkout(true));
-            document.querySelectorAll('.studio-calendar-mode').forEach(button => {
-                button.addEventListener('click', () => {
-                    challengeStudioCalendarMode = button.dataset.mode || 'month';
-                    document.querySelectorAll('.studio-calendar-mode').forEach(item => item.classList.toggle('active', item === button));
-                    renderChallengeStudioCalendar(getActiveChallengeStudioChallenge());
-                });
-            });
-            renderChallengeStudio();
-        }
-
-function updateAllDisplays() {
-    calculateStreak(); // Always recalculate streak when updating displays
-    updateChallengeProgress();
-    updateStreakDisplay();
-    updateTodaySteps();
-    updateTodayMood();
-    applyChallengeNameToUI();
-    
-    // Odśwież też inne elementy UI
-    if (typeof renderTasks === 'function') renderTasks();
-    if (typeof renderCalendar === 'function') renderCalendar();
-    if (typeof renderRewards === 'function') renderRewards();
-    if (typeof updateStats === 'function') updateStats();
-    if (typeof renderGallery === 'function') renderGallery();
-    if (typeof updateBadgesDisplay === 'function') updateBadgesDisplay();
-    if (typeof renderChallengeStudio === 'function') renderChallengeStudio();
-    if (typeof applySettings === 'function') applySettings();
-}
-
-// ======================
 // CHALLENGE LIFECYCLE
 // ======================
 function isChallengeActive() {
@@ -2950,12 +2971,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (challengeStarted) {
             startBtn.style.display = 'none';
             if (rulesWarning) rulesWarning.style.display = 'none';
-        } else if (!rulesAccepted) {
-            startBtn.style.display = 'none';
-            if (rulesWarning) rulesWarning.style.display = 'block';
         } else {
             startBtn.style.display = 'block';
-            if (rulesWarning) rulesWarning.style.display = 'none';
+            startBtn.textContent = rulesAccepted ? 'Rozpocznij wyzwanie' : 'Zaakceptuj zasady i rozpocznij';
+            if (rulesWarning) rulesWarning.style.display = rulesAccepted ? 'none' : 'block';
         }
     }
     if (challengeStarted) {
@@ -2977,6 +2996,25 @@ function updateChallengeProgress() {
     if (progressBar) progressBar.style.width = display + '%';
     if (progressPercent) progressPercent.textContent = display + '%';
     if (challengeDays) challengeDays.textContent = `${displayValue}/${total} dni`;
+
+    const studioName = document.getElementById('studioChallengeName');
+    const studioStatus = document.getElementById('studioChallengeStatus');
+    const studioPercent = document.getElementById('studioChallengePercent');
+    const studioProgressBar = document.getElementById('studioChallengeProgressBar');
+    const studioDays = document.getElementById('studioChallengeDays');
+    const studioStartBtn = document.getElementById('startChallengeStudioBtn');
+
+    if (studioName) studioName.textContent = getChallengeDisplayName();
+    if (studioPercent) studioPercent.textContent = display + '%';
+    if (studioProgressBar) studioProgressBar.style.width = display + '%';
+    if (studioDays) studioDays.textContent = `${displayValue}/${total} dni`;
+    if (studioStatus) {
+        studioStatus.textContent = AppData.challenge.startDate ? 'Wyzwanie trwa' : 'Gotowe do startu';
+    }
+    if (studioStartBtn) {
+        studioStartBtn.style.display = AppData.challenge.startDate ? 'none' : 'block';
+        studioStartBtn.textContent = AppData.settings.rulesAccepted ? 'Rozpocznij wyzwanie' : 'Zaakceptuj zasady i rozpocznij';
+    }
 }
 
 function updateStreakDisplay() {
@@ -2997,6 +3035,24 @@ function updateTodayMood() {
             btn.classList.toggle('selected', btn.dataset.mood === mood);
         });
     }
+}
+
+function updateAllDisplays() {
+    calculateStreak();
+    updateChallengeProgress();
+    updateStreakDisplay();
+    updateTodaySteps();
+    updateTodayMood();
+    applyChallengeNameToUI();
+
+    if (typeof renderTasks === 'function') renderTasks();
+    if (typeof renderCalendar === 'function') renderCalendar();
+    if (typeof renderRewards === 'function') renderRewards();
+    if (typeof updateStats === 'function') updateStats();
+    if (typeof renderGallery === 'function') renderGallery();
+    if (typeof updateBadgesDisplay === 'function') updateBadgesDisplay();
+    if (typeof renderChallengeStudio === 'function') renderChallengeStudio();
+    if (typeof applySettings === 'function') applySettings();
 }
 
 function startQuoteRotation() {
@@ -7943,6 +7999,7 @@ function initRules() {
             const warning = document.getElementById('rulesWarning');
             if (startBtn) startBtn.style.display = 'none';
             if (warning) warning && warning.remove();
+            updateChallengeProgress();
 
             showNotification('✅ Zasady zaakceptowane i wyzwanie rozpoczęte! Liczenie dni zaczyna się od tej chwili.', 'success');
         });
@@ -7996,6 +8053,7 @@ function acceptRules() {
     const warning = document.getElementById('rulesWarning');
     if (startBtn) startBtn.style.display = 'none';
     if (warning) warning.style.display = 'none';
+    updateChallengeProgress();
 
     showNotification('✅ Zasady zaakceptowane i wyzwanie rozpoczęte! Liczenie dni zaczyna się od tej chwili.', 'success');
 }

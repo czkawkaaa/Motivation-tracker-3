@@ -15,6 +15,10 @@ assert.equal((html.match(/id="dateIndicator"/g) || []).length, 1, 'dashboard dat
 assert.equal((html.match(/class="date-indicator-content"/g) || []).length, 1, 'date indicator content should have one wrapper');
 assert.ok(html.indexOf('</main>') < html.indexOf('<dialog id="rewardDateDialog"'), 'reward dialog should follow main');
 assert.equal((html.match(/<script src="i18n\.js"/g) || []).length, 1, 'i18n should load only once');
+assert.equal((html.match(/id="view-challenge-studio"/g) || []).length, 1, 'Challenge Studio view should exist exactly once');
+assert.ok(html.includes('data-view="challenge-studio"'), 'Challenge Studio navigation entry should exist');
+assert.ok(html.includes('id="challengeBuilderModal"'), 'Challenge builder modal should exist');
+assert.ok(html.includes('id="studioSessionModal"'), 'workout session modal should exist');
 
 function makeElement(view = null) {
   const classes = new Set();

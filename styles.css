@@ -836,6 +836,71 @@ main {
 }
 
 @media (max-width: 980px) {
+    .challenge-studio-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .challenge-studio-header {
+        flex-direction: column;
+    }
+
+    .challenge-studio-header .btn-primary {
+        width: 100%;
+    }
+
+    .studio-calendar-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .studio-view-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+    }
+
+    .studio-view-button {
+        width: 100%;
+        min-width: 0;
+        text-align: center;
+    }
+
+    .studio-template-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .builder-field-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .builder-exercise-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .builder-video-picker,
+    .builder-video-url {
+        grid-template-columns: 1fr;
+    }
+
+    .builder-video-item {
+        grid-template-columns: 80px 1fr auto;
+    }
+
+    .builder-video-item img {
+        width: 80px;
+        height: 52px;
+    }
+
+    .studio-challenge-calendar {
+        grid-template-columns: repeat(7, minmax(38px, 1fr));
+        overflow-x: auto;
+    }
+
+    .studio-calendar-day {
+        min-height: 68px;
+        padding: 0.35rem;
+    }
+
     .hero-banner {
         grid-template-columns: 1fr;
     }
@@ -866,6 +931,532 @@ main {
 /* Challenge Card */
 .card-challenge {
     grid-column: span 2;
+}
+
+.challenge-studio-shell {
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+.challenge-studio-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 1.25rem;
+    padding: 1.65rem;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 18%, var(--border-color));
+    border-radius: 22px;
+    background:
+        radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--primary-color) 12%, transparent), transparent 28%),
+        var(--card-bg);
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.07);
+}
+
+.challenge-studio-header h1 {
+    margin: 0.2rem 0 0.5rem;
+    color: var(--text-primary);
+}
+
+.challenge-studio-header p {
+    margin: 0;
+    color: var(--text-secondary);
+    max-width: 560px;
+    line-height: 1.55;
+}
+
+.challenge-status {
+    flex: none;
+    padding: 0.55rem 0.8rem;
+    border-radius: 999px;
+    background: var(--hover-bg);
+    color: var(--primary-color);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.challenge-studio-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+    gap: 1rem;
+}
+
+.challenge-studio-progress-card {
+    overflow: hidden;
+}
+
+.challenge-studio-progress-card #studioTodayCard {
+    padding-bottom: 1.1rem;
+    margin-bottom: 1.1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.challenge-studio-progress-card #studioTodayName {
+    margin: 0.25rem 0 0.35rem;
+    line-height: 1.3;
+}
+
+.challenge-studio-progress-card #studioTodayMeta {
+    color: var(--text-secondary);
+}
+
+.challenge-studio-progress-copy {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.challenge-studio-progress-copy strong {
+    color: var(--primary-color);
+    font-size: 2rem;
+}
+
+.challenge-studio-actions-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.challenge-studio-actions-card h2 {
+    margin-bottom: 0.25rem;
+}
+
+.challenge-studio-actions-card button {
+    width: 100%;
+}
+
+.studio-checklist {
+    list-style: none;
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.8rem 0 1rem;
+}
+
+.studio-checklist li {
+    padding: 0.55rem 0.7rem;
+    border-radius: 10px;
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.studio-mini-stats {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+}
+
+.studio-mini-stats span {
+    flex: 1;
+    min-width: 110px;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: var(--hover-bg);
+    text-align: center;
+}
+
+.studio-calendar-card,
+.studio-challenges-section,
+.studio-templates {
+    margin-top: 1rem;
+}
+
+.studio-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.studio-calendar-header h2 {
+    margin: 0;
+}
+
+.studio-view-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--hover-bg);
+}
+
+.studio-view-button {
+    min-height: 40px;
+    padding: 0.55rem 0.85rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.studio-view-button span {
+    display: inline-block;
+    margin-right: 0.25rem;
+    font-size: 1rem;
+}
+
+.studio-view-button:hover {
+    color: var(--text-primary);
+}
+
+.studio-view-button.active {
+    background: var(--primary-color);
+    color: #fff;
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--primary-color) 35%, transparent);
+}
+
+.studio-challenge-calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(54px, 1fr));
+    gap: 0.5rem;
+}
+
+.studio-calendar-day {
+    min-height: 78px;
+    padding: 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent);
+    border-radius: 12px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.035);
+}
+
+.studio-calendar-day-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem;
+}
+
+.studio-calendar-weekday {
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.studio-calendar-day.completed {
+    background: var(--calendar-completed-bg);
+    border-color: color-mix(in srgb, var(--calendar-completed-text) 28%, var(--border-color));
+}
+
+.studio-calendar-day.today {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+    border-color: var(--primary-color);
+}
+
+.studio-calendar-day.missed {
+    border-style: dashed;
+    color: var(--text-secondary);
+}
+
+.studio-calendar-day.rest {
+    background: var(--hover-bg);
+    opacity: 0.86;
+}
+
+.studio-calendar-day.outside {
+    opacity: 0.42;
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-calendar-day small {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--text-secondary);
+}
+
+.studio-challenge-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.8rem;
+}
+
+.studio-challenge-item {
+    display: grid;
+    gap: 0.55rem;
+    align-content: start;
+}
+
+.studio-challenge-item h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.studio-challenge-item p {
+    color: var(--text-secondary);
+}
+
+.studio-empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+}
+
+.studio-empty-state p:first-child {
+    margin-bottom: 0.35rem;
+    font-size: 2rem;
+}
+
+.studio-challenge-item-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.studio-challenge-item-actions button {
+    flex: 1;
+}
+
+.studio-template-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-top: 0.8rem;
+}
+
+.studio-template {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 16%, var(--border-color));
+    border-radius: 16px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.studio-template:hover,
+.studio-template:focus-visible {
+    transform: translateY(-3px);
+    border-color: var(--primary-color);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--primary-color) 18%, transparent);
+}
+
+.studio-template span {
+    font-size: 1.8rem;
+}
+
+.studio-template small {
+    color: var(--text-secondary);
+}
+
+.studio-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(34, 34, 34, 0.55);
+}
+
+.studio-modal-card {
+    width: min(720px, 100%);
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding: 1.25rem;
+    border-radius: 18px;
+    background: var(--card-bg);
+    box-shadow: var(--shadow-hover);
+}
+
+.studio-modal-header,
+.studio-modal-actions,
+.builder-workouts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.studio-builder-progress {
+    margin: 0.8rem 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.studio-builder-progress > div {
+    height: 6px;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--progress-bg);
+}
+
+.studio-builder-progress i {
+    display: block;
+    width: 25%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary-color);
+}
+
+.builder-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.builder-field-grid label,
+.builder-field-grid fieldset {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.builder-field-grid input,
+.builder-field-grid textarea,
+.builder-field-grid select,
+.builder-workouts-header select,
+.builder-exercise-row input,
+.builder-exercise-row select {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.65rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+.studio-day-picker {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.35rem;
+}
+
+.studio-day-picker label {
+    display: grid;
+    place-items: center;
+    min-height: 38px;
+    border-radius: 8px;
+    background: var(--hover-bg);
+}
+
+.builder-video-picker,
+.builder-video-url {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+}
+
+.builder-video-picker label,
+.builder-video-url label {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.builder-video-picker select,
+.builder-video-url input {
+    min-height: 42px;
+    padding: 0.65rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+}
+
+.builder-video-item {
+    display: grid;
+    grid-template-columns: 110px 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.builder-video-item img {
+    width: 110px;
+    height: 62px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.studio-session-video {
+    overflow: hidden;
+    border-radius: 14px;
+    background: #111827;
+}
+
+.studio-session-video iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+}
+
+.builder-exercise-list {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0.8rem 0;
+}
+
+.builder-exercise-row {
+    display: grid;
+    grid-template-columns: 1.4fr 0.6fr 0.6fr 0.6fr auto;
+    gap: 0.45rem;
+}
+
+.builder-review {
+    min-height: 180px;
+    padding: 1rem;
+    border-radius: 14px;
+    background: var(--hover-bg);
+}
+
+.studio-modal-actions {
+    margin-top: 1rem;
+}
+
+.studio-session-card {
+    width: min(600px, 100%);
+}
+
+.studio-session-exercise {
+    padding: 1.2rem;
+    border-radius: 14px;
+    background: var(--hover-bg);
+}
+
+.studio-session-exercise h3 {
+    margin-bottom: 0.5rem;
+}
+
+.studio-session-actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 1rem;
+}
+
+.studio-session-actions button {
+    flex: 1;
+}
+
+.challenge-studio-disclaimer {
+    margin: 1rem 0 0;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: var(--hover-bg);
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.55;
 }
 
 .challenge-spotlight {
