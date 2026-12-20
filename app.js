@@ -271,7 +271,6 @@ document.addEventListener('DOMContentLoaded', function() {
     initBadges();
     initSettings();
     initRules();
-    initChallengeStudio();
     // Sync UI
     if (typeof initSyncUI === 'function') initSyncUI();
     if (window.AppI18N && typeof window.AppI18N.startObserver === 'function') {
@@ -1312,6 +1311,7 @@ let studioBuilderCopiedDay = null;
 let studioActiveSession = null;
 let studioSessionIndex = 0;
 let studioCalendarView = 'month';
+let challengeStudioInitialized = false;
 
 function getActiveStudioChallenge() {
     return AppData.customChallenges.find(challenge => challenge.status === 'active') ||
@@ -1378,12 +1378,27 @@ function applyStudioChallengeRestSchedule(challenge) {
 
 function getStudioChallengeDayForDate(challenge, dateKey) {
     if (!challenge?.startDate) return null;
-    const start = new Date(`${normalizeDateKey(challenge.startDate)}T12:00:00`);
-    const date = new Date(`${normalizeDateKey(dateKey)}T12:00:00`);
-    if (isNaN(start.getTime()) || isNaN(date.getTime())) return null;
-    const offset = Math.floor((date - start) / 86400000);
+    const startKey = normalizeDateKey(challenge.startDate);
+    const normalizedDateKey = normalizeDateKey(dateKey);
+    if (!startKey || !normalizedDateKey) return null;
+    const offset = getLocalCalendarDayDifference(startKey, normalizedDateKey);
     if (offset < 0 || offset >= challenge.duration) return null;
     return challenge.days[offset] || null;
+}
+
+function getLocalCalendarDayDifference(fromDateKey, toDateKey) {
+    const fromParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalizeDateKey(fromDateKey) || '');
+    const toParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalizeDateKey(toDateKey) || '');
+    if (!fromParts || !toParts) return 0;
+    const fromUtc = Date.UTC(Number(fromParts[1]), Number(fromParts[2]) - 1, Number(fromParts[3]));
+    const toUtc = Date.UTC(Number(toParts[1]), Number(toParts[2]) - 1, Number(toParts[3]));
+    return Math.round((toUtc - fromUtc) / 86400000);
+}
+
+function getStudioChallengeDayIndex(challenge, dateKey = getTodayKey()) {
+    if (!challenge?.startDate) return 0;
+    const elapsed = getLocalCalendarDayDifference(normalizeDateKey(challenge.startDate), normalizeDateKey(dateKey));
+    return Math.min(challenge.duration - 1, Math.max(0, elapsed));
 }
 
 function countStudioRequiredCompletions(challenge) {
@@ -1400,6 +1415,11 @@ function openChallengeBuilder(template) {
     if (!studioBuilderChallenge) studioBuilderChallenge = createStudioChallengeDraft();
     populateBuilderFromChallenge();
     document.getElementById('challengeBuilderModal').style.display = 'flex';
+}
+
+function openNewChallengeBuilder(template) {
+    studioBuilderChallenge = null;
+    openChallengeBuilder(template);
 }
 
 function closeChallengeBuilder() {
@@ -1477,6 +1497,14 @@ function showBuilderStep(step) {
     document.getElementById('builderBackBtn').style.visibility = studioBuilderStep === 1 ? 'hidden' : 'visible';
     document.getElementById('builderNextBtn').textContent = studioBuilderStep === 4 ? 'Aktywuj wyzwanie' : 'Dalej';
     if (studioBuilderStep === 4) updateBuilderReview();
+}
+
+function advanceStudioBuilder() {
+    if (studioBuilderStep === 1) readBuilderBasics();
+    if (studioBuilderStep === 2) readBuilderSchedule();
+    if (studioBuilderStep === 3) collectBuilderExercises();
+    if (studioBuilderStep === 4) saveStudioChallenge('active');
+    else showBuilderStep(studioBuilderStep + 1);
 }
 
 function refreshBuilderVideoSelect() {
@@ -1619,10 +1647,7 @@ function renderChallengeStudio() {
         if (startBtn) startBtn.disabled = true;
         if (certificateBtn) certificateBtn.disabled = true;
     } else {
-        const start = new Date(challenge.startDate + 'T12:00:00');
-        const today = new Date(getTodayKey() + 'T12:00:00');
-        const elapsed = Math.max(0, Math.floor((today - start) / 86400000));
-        const dayIndex = Math.min(challenge.duration - 1, elapsed);
+        const dayIndex = getStudioChallengeDayIndex(challenge);
         const day = challenge.days[dayIndex] || challenge.days[0];
         const completedCount = countStudioRequiredCompletions(challenge);
         const workoutDayCount = challenge.days.filter(item => !item.rest).length;
@@ -1715,7 +1740,6 @@ function renderStudioCalendar(challenge) {
         return;
     }
     const todayKey = getTodayKey();
-    const start = new Date(challenge.startDate + 'T12:00:00');
     let dates = [];
     if (studioCalendarView === 'week') {
         const today = new Date(todayKey + 'T12:00:00');
@@ -1752,7 +1776,7 @@ function renderStudioCalendar(challenge) {
 
     calendar.innerHTML = dates.map(dateKey => {
         const date = new Date(dateKey + 'T12:00:00');
-        const offset = Math.floor((date - start) / 86400000);
+        const offset = getLocalCalendarDayDifference(normalizeDateKey(challenge.startDate), dateKey);
         let state = 'upcoming';
         let label = 'Nadchodzący';
         if (offset < 0 || offset >= challenge.duration) {
@@ -1778,9 +1802,7 @@ function renderStudioCalendar(challenge) {
 function startStudioWorkout() {
     const challenge = getActiveStudioChallenge();
     if (!challenge) return;
-    const start = new Date(challenge.startDate + 'T12:00:00');
-    const today = new Date(getTodayKey() + 'T12:00:00');
-    const dayIndex = Math.min(challenge.duration - 1, Math.max(0, Math.floor((today - start) / 86400000)));
+    const dayIndex = getStudioChallengeDayIndex(challenge);
     const day = challenge.days[dayIndex];
     if (!day || !day.exercises.length) return;
     studioActiveSession = { challengeId: challenge.id, dayIndex };
@@ -1955,6 +1977,8 @@ function downloadStudioCertificate() {
 }
 
 function initChallengeStudio() {
+    if (challengeStudioInitialized) return;
+    challengeStudioInitialized = true;
     normalizeChallengeStudioState();
     const modal = document.getElementById('challengeBuilderModal');
     const sessionModal = document.getElementById('studioSessionModal');
@@ -2073,13 +2097,7 @@ function initChallengeStudio() {
         }
     });
     document.getElementById('builderBackBtn')?.addEventListener('click', () => showBuilderStep(studioBuilderStep - 1));
-    document.getElementById('builderNextBtn')?.addEventListener('click', () => {
-        if (studioBuilderStep === 1) readBuilderBasics();
-        if (studioBuilderStep === 2) readBuilderSchedule();
-        if (studioBuilderStep === 3) collectBuilderExercises();
-        if (studioBuilderStep === 4) saveStudioChallenge('active');
-        else showBuilderStep(studioBuilderStep + 1);
-    });
+    document.getElementById('builderNextBtn')?.addEventListener('click', advanceStudioBuilder);
     document.getElementById('builderSaveDraftBtn')?.addEventListener('click', () => saveStudioChallenge('draft'));
 
     document.getElementById('studioChallengeList')?.addEventListener('click', event => {

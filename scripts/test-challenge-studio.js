@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const source = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+let nextButtonListenerCount = 0;
 const context = {
     console,
     setInterval() {},
@@ -17,7 +18,16 @@ const context = {
         documentElement: { style: { setProperty() {} } },
         addEventListener() {},
         createElement() { return { style: {}, addEventListener() {}, appendChild() {}, click() {}, remove() {} }; },
-        getElementById() { return null; },
+        getElementById(id) {
+            if (id === 'builderNextBtn') {
+                return {
+                    addEventListener() { nextButtonListenerCount++; },
+                    textContent: '',
+                    style: {}
+                };
+            }
+            return null;
+        },
         querySelectorAll() { return []; },
         querySelector() { return null }
     },
@@ -29,13 +39,20 @@ const context = {
 
 vm.createContext(context);
 const app = vm.runInContext(
-    `(function() { ${source}; return { AppData, createStudioChallengeDraft, duplicateChallengeWeek, getActiveStudioChallenge, createStudioCertificateHtml, applyStudioChallengeRestSchedule, countStudioRequiredCompletions }; })()`,
+    `(function() { ${source}; return { AppData, createStudioChallengeDraft, duplicateChallengeWeek, getActiveStudioChallenge, createStudioCertificateHtml, applyStudioChallengeRestSchedule, countStudioRequiredCompletions, getStudioChallengeDayIndex, initChallengeStudio }; })()`,
     context
 );
+
+app.initChallengeStudio();
+app.initChallengeStudio();
+assert.equal(nextButtonListenerCount, 1, 'Challenge Studio initialization must add the Next listener only once');
 
 const weekChallenge = app.createStudioChallengeDraft({ duration: 21, name: 'Testowe wyzwanie', icon: '🌸' });
 assert.equal(weekChallenge.restDays.length, 0, 'new challenge must not impose a default rest day');
 assert.equal(weekChallenge.days.every(day => day.rest === false), true, 'new challenge must not mark every seventh day as rest');
+assert.equal(app.getStudioChallengeDayIndex(weekChallenge), 0, 'a challenge started today must begin at day 1');
+weekChallenge.startDate = '2026-12-22';
+assert.equal(app.getStudioChallengeDayIndex(weekChallenge, '2026-12-20'), 0, 'a future start date must not move the challenge forward');
 weekChallenge.status = 'active';
 weekChallenge.days.forEach((day, index) => {
     day.rest = index % 7 === 6;
