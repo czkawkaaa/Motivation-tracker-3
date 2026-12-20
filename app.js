@@ -1507,10 +1507,10 @@ function collectBuilderExercises() {
     day.exercises = [...videos, ...custom];
 }
 
-function duplicateChallengeWeek(challenge, selectedIndex) {
+function duplicateChallengeWeek(challenge) {
     if (!challenge?.days?.length) return 0;
 
-    const sourceWeekStart = Math.floor(selectedIndex / 7) * 7;
+    const sourceWeekStart = 0;
     const sourceWeek = challenge.days
         .slice(sourceWeekStart, sourceWeekStart + 7)
         .map(day => JSON.parse(JSON.stringify(day.exercises || [])));
@@ -2025,8 +2025,7 @@ function initChallengeStudio() {
     });
     document.getElementById('builderDuplicateWeekBtn')?.addEventListener('click', () => {
         collectBuilderExercises();
-        const index = Number(document.getElementById('builderDaySelect').value || 0);
-        const copiedDays = duplicateChallengeWeek(studioBuilderChallenge, index);
+        const copiedDays = duplicateChallengeWeek(studioBuilderChallenge);
         if (copiedDays > 0) {
             showNotification(`📅 Cały tydzień skopiowany na kolejne ${copiedDays >= 7 ? 'tygodnie' : 'dni'} wyzwania.`, 'success');
             renderBuilderExercises();

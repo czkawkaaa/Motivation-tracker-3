@@ -41,13 +41,17 @@ weekChallenge.days.forEach((day, index) => {
 });
 app.AppData.customChallenges = [weekChallenge];
 
-const copiedFromFirstWeek = app.duplicateChallengeWeek(weekChallenge, 3);
+const copiedFromFirstWeek = app.duplicateChallengeWeek(weekChallenge);
 assert.equal(copiedFromFirstWeek, 14);
 for (let offset = 0; offset < 7; offset++) {
     assert.equal(JSON.stringify(weekChallenge.days[7 + offset].exercises), JSON.stringify(weekChallenge.days[offset].exercises));
     assert.equal(JSON.stringify(weekChallenge.days[14 + offset].exercises), JSON.stringify(weekChallenge.days[offset].exercises));
 }
-assert.equal(app.duplicateChallengeWeek(weekChallenge, 14), 0);
+assert.equal(app.duplicateChallengeWeek(weekChallenge), 14);
+for (let offset = 0; offset < 7; offset++) {
+    assert.equal(JSON.stringify(weekChallenge.days[7 + offset].exercises), JSON.stringify(weekChallenge.days[offset].exercises));
+    assert.equal(JSON.stringify(weekChallenge.days[14 + offset].exercises), JSON.stringify(weekChallenge.days[offset].exercises));
+}
 
 weekChallenge.status = 'completed';
 weekChallenge.completedDates = {
