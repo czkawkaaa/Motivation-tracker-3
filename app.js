@@ -378,8 +378,11 @@ function normalizeChallengeStudioState() {
         challenge.duration = Math.min(365, Math.max(7, Number(challenge.duration) || 28));
         challenge.status = ['draft', 'active', 'paused', 'completed'].includes(challenge.status) ? challenge.status : 'draft';
         challenge.completedDates = challenge.completedDates && typeof challenge.completedDates === 'object' ? challenge.completedDates : {};
-        challenge.restDays = Array.isArray(challenge.restDays) ? challenge.restDays : [];
+        challenge.restDays = Array.isArray(challenge.restDays)
+            ? Array.from(new Set(challenge.restDays.map(day => Number(day)).filter(day => Number.isInteger(day) && day >= 0 && day <= 6)))
+            : [];
         challenge.days = Array.isArray(challenge.days) ? challenge.days : [];
+        applyStudioChallengeRestSchedule(challenge);
     });
 }
 
@@ -1339,7 +1342,7 @@ function createStudioChallengeDraft(template = {}) {
         goal: template.goal || 'custom',
         duration,
         startDate: getTodayKey(),
-        restDays: template.restDays || [0],
+        restDays: Array.isArray(template.restDays) ? [...template.restDays] : [],
         workoutDuration: template.workoutDuration || 30,
         difficulty: template.difficulty || 'beginner',
         rewardsEnabled: true,
@@ -1348,10 +1351,47 @@ function createStudioChallengeDraft(template = {}) {
         completedDates: {},
         days: Array.from({ length: duration }, (_, index) => ({
             day: index + 1,
-            rest: index > 0 && index % 7 === 6,
+            rest: false,
             exercises: []
         }))
     };
+}
+
+function applyStudioChallengeRestSchedule(challenge) {
+    if (!challenge || !Array.isArray(challenge.days)) return;
+    const restDays = Array.isArray(challenge.restDays)
+        ? challenge.restDays.map(day => Number(day)).filter(day => Number.isInteger(day) && day >= 0 && day <= 6)
+        : [];
+    challenge.restDays = Array.from(new Set(restDays));
+    const startDate = normalizeDateKey(challenge.startDate);
+    if (!startDate) {
+        challenge.days.forEach(day => { day.rest = false; });
+        return;
+    }
+    const start = new Date(`${startDate}T12:00:00`);
+    challenge.days.forEach((day, index) => {
+        const date = new Date(start);
+        date.setDate(start.getDate() + index);
+        day.rest = challenge.restDays.includes(date.getDay());
+    });
+}
+
+function getStudioChallengeDayForDate(challenge, dateKey) {
+    if (!challenge?.startDate) return null;
+    const start = new Date(`${normalizeDateKey(challenge.startDate)}T12:00:00`);
+    const date = new Date(`${normalizeDateKey(dateKey)}T12:00:00`);
+    if (isNaN(start.getTime()) || isNaN(date.getTime())) return null;
+    const offset = Math.floor((date - start) / 86400000);
+    if (offset < 0 || offset >= challenge.duration) return null;
+    return challenge.days[offset] || null;
+}
+
+function countStudioRequiredCompletions(challenge) {
+    if (!challenge) return 0;
+    return Object.keys(challenge.completedDates || {}).filter(dateKey => {
+        const day = getStudioChallengeDayForDate(challenge, dateKey);
+        return day && !day.rest;
+    }).length;
 }
 
 function openChallengeBuilder(template) {
@@ -1409,7 +1449,7 @@ function readBuilderBasics() {
     while (challenge.days.length < challenge.duration) {
         challenge.days.push({
             day: challenge.days.length + 1,
-            rest: challenge.days.length % 7 === 6,
+            rest: false,
             exercises: []
         });
     }
@@ -1424,11 +1464,7 @@ function readBuilderSchedule() {
     challenge.workoutDuration = Math.min(180, Math.max(5, Number(document.getElementById('builderWorkoutDuration').value) || 30));
     challenge.difficulty = document.getElementById('builderDifficulty').value;
     challenge.rewardsEnabled = document.getElementById('builderRewardsEnabled').checked;
-    challenge.days.forEach((day, index) => {
-        const date = new Date(`${challenge.startDate}T12:00:00`);
-        date.setDate(date.getDate() + index);
-        day.rest = challenge.restDays.includes(date.getDay());
-    });
+    applyStudioChallengeRestSchedule(challenge);
 }
 
 function showBuilderStep(step) {
@@ -1588,7 +1624,7 @@ function renderChallengeStudio() {
         const elapsed = Math.max(0, Math.floor((today - start) / 86400000));
         const dayIndex = Math.min(challenge.duration - 1, elapsed);
         const day = challenge.days[dayIndex] || challenge.days[0];
-        const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
+        const completedCount = countStudioRequiredCompletions(challenge);
         const workoutDayCount = challenge.days.filter(item => !item.rest).length;
         const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
         const percent = Math.round((completedCount / requiredCount) * 100);
@@ -1597,18 +1633,20 @@ function renderChallengeStudio() {
         if (daysEl) daysEl.textContent = `${Math.min(completedCount, requiredCount)}/${requiredCount} dni`;
         if (todayName) todayName.textContent = challenge.status === 'completed'
             ? `${challenge.icon} Wyzwanie ukończone`
-            : day?.rest ? 'Dzisiaj odpoczywasz' : `${challenge.icon} ${day?.exercises?.[0]?.name || challenge.name}`;
+            : day?.rest
+                ? (day.exercises?.length ? `Dzisiaj odpoczywasz • ${day.exercises[0].name || 'opcjonalny film'}` : 'Dzisiaj odpoczywasz')
+                : `${challenge.icon} ${day?.exercises?.[0]?.name || challenge.name}`;
         if (todayMeta) todayMeta.textContent = day?.rest
-            ? 'Łagodny dzień regeneracji.'
+            ? (day.exercises?.length ? 'Dzień regeneracji • trening z filmu jest opcjonalny.' : 'Łagodny dzień regeneracji.')
             : `Dzień ${dayIndex + 1} • około ${challenge.workoutDuration} min • ${challenge.difficulty}`;
         if (checklist) {
-            const exercises = day?.rest ? [] : (day?.exercises || []);
+            const exercises = day?.exercises || [];
             checklist.innerHTML = exercises.length
                 ? exercises.map(exercise => `<li>▶ ${escapeHtml(exercise.name || 'Trening wideo')}${exercise.videoId ? ' • YouTube' : ''}</li>`).join('')
                 : '<li>○ Nic do planowania — pozwól sobie odpocząć</li>';
         }
         if (startBtn) {
-            startBtn.disabled = challenge.status === 'completed' || day?.rest || !day?.exercises?.length;
+            startBtn.disabled = challenge.status === 'completed' || !day?.exercises?.length;
             startBtn.textContent = challenge.completedDates[getTodayKey()] ? 'Trening ukończony ✓' : 'Start treningu';
             if (challenge.status === 'completed') startBtn.textContent = 'Wyzwanie ukończone ✓';
         }
@@ -1646,7 +1684,8 @@ function renderStudioChallengeList() {
         return;
     }
     list.innerHTML = AppData.customChallenges.map(challenge => {
-        const completed = Object.keys(challenge.completedDates).filter(Boolean).length;
+        const completed = countStudioRequiredCompletions(challenge);
+        const requiredCount = challenge.days.filter(day => !day.rest).length || challenge.duration;
         const statusLabels = { draft: 'Szkic', active: 'Aktywne', paused: 'Wstrzymane', completed: 'Ukończone' };
         let primaryAction = '';
         if (challenge.status === 'draft') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="activate" data-id="${escapeHtml(challenge.id)}">Aktywuj</button>`;
@@ -1655,7 +1694,7 @@ function renderStudioChallengeList() {
         else if (challenge.status === 'completed') primaryAction = `<button type="button" class="btn-primary studio-action" data-action="restart" data-id="${escapeHtml(challenge.id)}">Uruchom ponownie</button>`;
         return `<article class="card studio-challenge-item" data-challenge-id="${escapeHtml(challenge.id)}">
             <h3>${escapeHtml(challenge.icon)} ${escapeHtml(challenge.name)}</h3>
-            <p>${statusLabels[challenge.status] || 'Szkic'} • ${completed}/${challenge.duration} dni</p>
+            <p>${statusLabels[challenge.status] || 'Szkic'} • ${completed}/${requiredCount} dni</p>
             <div class="studio-challenge-item-actions">
                 ${primaryAction}
                 <button type="button" class="btn-secondary studio-action" data-action="edit" data-id="${escapeHtml(challenge.id)}">Edytuj</button>
@@ -1743,7 +1782,7 @@ function startStudioWorkout() {
     const today = new Date(getTodayKey() + 'T12:00:00');
     const dayIndex = Math.min(challenge.duration - 1, Math.max(0, Math.floor((today - start) / 86400000)));
     const day = challenge.days[dayIndex];
-    if (!day || day.rest || !day.exercises.length) return;
+    if (!day || !day.exercises.length) return;
     studioActiveSession = { challengeId: challenge.id, dayIndex };
     studioSessionIndex = 0;
     document.getElementById('studioSessionModal').style.display = 'flex';
@@ -1797,7 +1836,7 @@ function finishStudioWorkout() {
     if (!challenge.completedDates[today]) {
         challenge.completedDates[today] = true;
         challenge.xp = (challenge.xp || 0) + 25;
-        const completedCount = Object.keys(challenge.completedDates).filter(Boolean).length;
+        const completedCount = countStudioRequiredCompletions(challenge);
         const workoutDayCount = challenge.days.filter(day => !day.rest).length;
         const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
         if (completedCount >= requiredCount) challenge.status = 'completed';
@@ -1815,7 +1854,7 @@ function createStudioCertificateHtml(challenge, userName) {
     const name = escapeHtml(userName || 'Użytkownik Kawaii Quest');
     const challengeName = escapeHtml(challenge.name || 'Własne wyzwanie');
     const icon = escapeHtml(challenge.icon || '🌸');
-    const completed = Object.keys(challenge.completedDates || {}).filter(Boolean).length;
+    const completed = countStudioRequiredCompletions(challenge);
     const workoutDayCount = (challenge.days || []).filter(day => !day.rest).length;
     const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
     const completionDate = new Date().toLocaleDateString('pl-PL', {
@@ -1893,7 +1932,7 @@ function createStudioCertificateHtml(challenge, userName) {
 function downloadStudioCertificate() {
     const challenge = getActiveStudioChallenge();
     if (!challenge) return;
-    const completed = Object.keys(challenge.completedDates).filter(Boolean).length;
+    const completed = countStudioRequiredCompletions(challenge);
     const workoutDayCount = challenge.days.filter(day => !day.rest).length;
     const requiredCount = workoutDayCount > 0 ? workoutDayCount : challenge.duration;
     if (challenge.status !== 'completed' && completed < requiredCount) {
